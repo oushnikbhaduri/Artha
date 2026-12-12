@@ -61,4 +61,9 @@ object Ic {
     val ScanLine = R.drawable.ic_scan_line
     val Tag = R.drawable.ic_tag
     val Banknote = R.drawable.ic_banknote
+    val Eye = R.drawable.ic_eye
+    val EyeOff = R.drawable.ic_eye_off
+    val Tags = R.drawable.ic_tags
+    val CirclePlus = R.drawable.ic_circle_plus
+    val FolderPen = R.drawable.ic_folder_pen
 }

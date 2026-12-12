@@ -57,6 +57,7 @@ fun ActivityScreen(onEdit: (Rec) -> Unit) {
     var query by remember { mutableStateOf("") }
     var typeF by remember { mutableIntStateOf(0) } // 0 all, else a record type
     var accF by remember { mutableLongStateOf(0L) }
+    var toDelete by remember { mutableStateOf<Rec?>(null) }
     val accounts = remember(v) { Store.db.accounts() }
     val accMap = remember(accounts) { accounts.associateBy { it.id } }
     val cats = remember(v) { Store.db.categories().associateBy { it.id } }
@@ -121,15 +122,9 @@ fun ActivityScreen(onEdit: (Rec) -> Unit) {
                 items(day, key = { "t${it.id}" }) { r ->
                     val state = rememberSwipeToDismissBoxState(
                         confirmValueChange = { value ->
-                            if (value == SwipeToDismissBoxValue.EndToStart) {
-                                Store.db.deleteRecord(r.id)
-                                Store.bump()
-                                scope.launch {
-                                    val res = snack.showSnackbar("Transaction deleted", "Undo", duration = SnackbarDuration.Short)
-                                    if (res == SnackbarResult.ActionPerformed) { Store.db.saveRecord(r); Store.bump() }
-                                }
-                                true
-                            } else false
+                            // Ask first; the row springs back and nothing is deleted until the person confirms.
+                            if (value == SwipeToDismissBoxValue.EndToStart) toDelete = r
+                            false
                         }
                     )
                     SwipeToDismissBox(
@@ -149,5 +144,20 @@ fun ActivityScreen(onEdit: (Rec) -> Unit) {
                 }
             }
         }
+    }
+    toDelete?.let { r ->
+        ConfirmDialog(
+            "Delete this transaction?", "${Money.fmt(r.amount)} on ${Dates.dayShort(r.time)} will be removed from your history and totals.", "Delete",
+            onConfirm = {
+                Store.db.deleteRecord(r.id)
+                Store.bump()
+                toDelete = null
+                scope.launch {
+                    val res = snack.showSnackbar("Transaction deleted", "Undo", duration = SnackbarDuration.Short)
+                    if (res == SnackbarResult.ActionPerformed) { Store.db.saveRecord(r); Store.bump() }
+                }
+            },
+            onDismiss = { toDelete = null }
+        )
     }
 }

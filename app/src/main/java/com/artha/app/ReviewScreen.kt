@@ -337,6 +337,7 @@ private fun ReviewCardContent(
     }
     val chips = if (d.catId in base || d.catId == 0L) base else base + d.catId
     var more by remember { mutableStateOf(false) }
+    var newCat by remember { mutableStateOf(false) }
     val amountColor = if (d.type == EXPENSE) c.spend else c.income
 
     Column(
@@ -408,6 +409,16 @@ private fun ReviewCardContent(
             title = { Text("Choose a category", style = ArthaType.title) },
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Row(
+                        Modifier.fillMaxWidth().pressable(onClick = { more = false; newCat = true }).padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(Modifier.size(40.dp).clip(RoundedCornerShape(Radius.m)).background(c.forest100), contentAlignment = Alignment.Center) {
+                            Icon(painterResource(Ic.Plus), null, Modifier.size(20.dp), tint = c.accent)
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Text("New category", style = ArthaType.bodyStrong, color = c.accent, modifier = Modifier.weight(1f))
+                    }
                     typeCats.forEach { cat ->
                         Row(
                             Modifier.fillMaxWidth().pressable(onClick = { d.catId = cat.id; more = false }).padding(vertical = 8.dp),
@@ -424,6 +435,7 @@ private fun ReviewCardContent(
             confirmButton = { ArthaButton("Close", { more = false }, style = BtnStyle.Text) }
         )
     }
+    if (newCat) NewCategoryDialog(d.type, onClose = { newCat = false }, onCreated = { d.catId = it })
 }
 
 // ------------------------------------------------------------------ celebration

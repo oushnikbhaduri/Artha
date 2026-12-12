@@ -46,7 +46,7 @@ fun EditorScreen(rec: Rec, onClose: () -> Unit) {
     val c = Artha.c
     val isNew = rec.id == 0L
     val accounts = remember { Store.db.accounts() }
-    val cats = remember { Store.db.categories() }
+    val cats = remember(Store.version) { Store.db.categories() }
     val defAcc = remember { Prefs(ctx).defaultAccount }
 
     var type by remember { mutableIntStateOf(rec.type) }
@@ -67,6 +67,8 @@ fun EditorScreen(rec: Rec, onClose: () -> Unit) {
     }
     var time by remember { mutableLongStateOf(rec.time) }
     val typeCats = cats.filter { it.type == type }
+    var newCat by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
     val color = when (type) { EXPENSE -> c.spend; INCOME -> c.income; else -> c.accent }
 
     SubScreen(if (isNew) "Add transaction" else "Edit transaction", onBack = onClose) {
@@ -93,6 +95,7 @@ fun EditorScreen(rec: Rec, onClose: () -> Unit) {
                     typeCats.forEach { cat ->
                         ArthaChip(cat.name, catId == cat.id, { catId = cat.id }, icon = CategoryStyle.of(cat.name).icon)
                     }
+                    ArthaChip("New category", false, { newCat = true }, icon = Ic.Plus)
                 }
             }
             ArthaCard(padding = 16.dp) {
@@ -129,11 +132,17 @@ fun EditorScreen(rec: Rec, onClose: () -> Unit) {
                 }
             }, Modifier.fillMaxWidth(), icon = Ic.Check)
             if (!isNew) {
-                ArthaButton("Delete transaction", {
-                    Store.db.deleteRecord(rec.id); Store.bump(); toast(ctx, "Deleted"); onClose()
-                }, Modifier.fillMaxWidth(), style = BtnStyle.Destructive, icon = Ic.Trash2)
+                ArthaButton("Delete transaction", { confirmDelete = true }, Modifier.fillMaxWidth(), style = BtnStyle.Destructive, icon = Ic.Trash2)
             }
             Spacer(Modifier.height(24.dp))
         }
+    }
+    if (newCat && type != TRANSFER) NewCategoryDialog(type, onClose = { newCat = false }, onCreated = { catId = it })
+    if (confirmDelete) {
+        ConfirmDialog(
+            "Delete this transaction?", "It will be removed from your history and your totals. This cannot be undone.", "Delete",
+            onConfirm = { Store.db.deleteRecord(rec.id); Store.bump(); toast(ctx, "Deleted"); confirmDelete = false; onClose() },
+            onDismiss = { confirmDelete = false }
+        )
     }
 }

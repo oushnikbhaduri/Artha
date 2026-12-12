@@ -42,6 +42,14 @@ class Prefs(ctx: Context) {
     var theme: Int
         get() = sp.getInt("theme", 0)
         set(v) = sp.edit().putInt("theme", v).apply()
+    /** Account whose balance Home shows; 0 means all accounts together. */
+    var balanceAccount: Long
+        get() = sp.getLong("balAcc", 0L)
+        set(v) = sp.edit().putLong("balAcc", v).apply()
+    /** When true (the default) balances show as dots until the eye is tapped. */
+    var balanceHidden: Boolean
+        get() = sp.getBoolean("balHidden", true)
+        set(v) = sp.edit().putBoolean("balHidden", v).apply()
     var onboarded: Boolean
         get() = sp.getBoolean("onboarded", false)
         set(v) = sp.edit().putBoolean("onboarded", v).apply()

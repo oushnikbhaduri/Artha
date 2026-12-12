@@ -6,6 +6,19 @@ All notable changes to Artha are recorded here. The format follows
 
 To publish a new version: change the number in `VERSION`, add a section below with the same number, and push.
 
+## [0.7.0] - 2026-12-12
+
+### Added
+- Category management screen (Settings → Categories): add, rename and delete categories. Deleting one in use asks where its transactions should move.
+- "New category" when adding or editing a transaction and from the review card.
+- Choose which account's balance Home shows, or all together.
+
+### Changed
+- Balances on Home are hidden as dots until you tap the eye (they hide again after 10 seconds). Switch this off in Settings → Privacy on Home.
+- The Home greeting types your name out when the app opens.
+- Transaction lists now show the category as the title and the note as the subtitle.
+- Deleting a transaction, by swipe or from the editor, now asks "Are you sure?" first.
+
 ## [0.6.0] - 2026-12-12
 
 ### Changed

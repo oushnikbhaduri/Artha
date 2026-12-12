@@ -44,7 +44,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun SettingsScreen(onClose: () -> Unit) {
+fun SettingsScreen(onClose: () -> Unit, onCategories: () -> Unit) {
     val ctx = LocalContext.current
     val c = Artha.c
     val scope = rememberCoroutineScope()
@@ -54,7 +54,6 @@ fun SettingsScreen(onClose: () -> Unit) {
     var name by remember { mutableStateOf(prefs.name) }
     var senders by remember { mutableStateOf(prefs.senders) }
     var remOn by remember { mutableStateOf(prefs.reminderOn) }
-    var addCat by remember { mutableStateOf(false) }
 
     fun has(p: String) = ctx.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
     val smsOk = has(Manifest.permission.READ_SMS) && has(Manifest.permission.RECEIVE_SMS)
@@ -99,6 +98,28 @@ fun SettingsScreen(onClose: () -> Unit) {
                         Text("Appearance", style = ArthaType.label, color = c.ink400)
                         Segmented(listOf("System", "Light", "Dark"), Store.themeMode, { Store.themeMode = it; prefs.theme = it })
                     }
+                }
+            }
+            item {
+                val balPrefs = remember { Prefs(ctx) }
+                var hideBal by remember { mutableStateOf(balPrefs.balanceHidden) }
+                GroupCard("Privacy on Home") {
+                    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Hide balances until I tap the eye", style = ArthaType.body, color = c.ink600, modifier = Modifier.weight(1f))
+                        Switch(
+                            checked = hideBal, onCheckedChange = { hideBal = it; balPrefs.balanceHidden = it; Store.bump() },
+                            colors = SwitchDefaults.colors(
+                                checkedTrackColor = c.forest500, checkedThumbColor = androidx.compose.ui.graphics.Color.White,
+                                uncheckedTrackColor = c.line, uncheckedBorderColor = c.line, uncheckedThumbColor = c.ink400
+                            )
+                        )
+                    }
+                    Divider()
+                    PickerRow(
+                        "Balance shown on Home",
+                        accounts.firstOrNull { it.id == balPrefs.balanceAccount }?.name ?: "All accounts",
+                        listOf(0L to "All accounts") + accounts.map { it.id to it.name }, { balPrefs.balanceAccount = it; Store.bump() }
+                    )
                 }
             }
             item {
@@ -164,7 +185,7 @@ fun SettingsScreen(onClose: () -> Unit) {
                         val n = Store.db.relearnFromHistory(); toast(ctx, "Learned $n payees from your history"); Store.bump()
                     }, trailing = Ic.RotateCcw)
                     Divider()
-                    InfoRow("Add a category", "", onClick = { addCat = true }, trailing = Ic.Plus)
+                    InfoRow("Categories", "Add, rename, delete", onClick = onCategories, trailing = Ic.Tags)
                 }
             }
             item {
@@ -184,25 +205,5 @@ fun SettingsScreen(onClose: () -> Unit) {
                 )
             }
         }
-    }
-    if (addCat) {
-        var cname by remember { mutableStateOf("") }
-        var ctype by remember { mutableIntStateOf(EXPENSE) }
-        AlertDialog(
-            onDismissRequest = { addCat = false }, containerColor = c.surfaceRaised, shape = RoundedCornerShape(Radius.xl),
-            title = { Text("Add category", style = ArthaType.title) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Segmented(listOf("Expense", "Income"), if (ctype == EXPENSE) 0 else 1, { ctype = if (it == 0) EXPENSE else INCOME })
-                    ArthaField(cname, { cname = it.take(24) }, "Name")
-                }
-            },
-            confirmButton = {
-                ArthaButton("Add", {
-                    if (cname.isNotBlank()) { Store.db.addCategory(cname.trim(), ctype); Store.bump(); addCat = false }
-                }, style = BtnStyle.Text)
-            },
-            dismissButton = { ArthaButton("Cancel", { addCat = false }, style = BtnStyle.Text) }
-        )
     }
 }

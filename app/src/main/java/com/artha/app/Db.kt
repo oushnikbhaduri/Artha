@@ -130,6 +130,33 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "artha.db", n
         return writableDatabase.insert("categories", null, cv)
     }
 
+    fun renameCategory(id: Long, name: String) {
+        writableDatabase.update("categories", ContentValues().apply { put("name", name) }, "id=?", arrayOf(id.toString()))
+    }
+
+    /** Number of transactions per category id. */
+    fun categoryCounts(): Map<Long, Int> =
+        q("SELECT category_id, COUNT(*) FROM records GROUP BY category_id") { it.getLong(0) to it.getInt(1) }.toMap()
+
+    /**
+     * Deletes a category. Its transactions move to [moveTo] (0 means no category), learned rules follow
+     * them (or are dropped), and its budget is removed.
+     */
+    fun deleteCategory(id: Long, moveTo: Long) {
+        val d = writableDatabase
+        d.beginTransaction()
+        try {
+            d.execSQL("UPDATE records SET category_id=? WHERE category_id=?", arrayOf(moveTo, id))
+            if (moveTo > 0) d.execSQL("UPDATE rules SET category_id=? WHERE category_id=?", arrayOf(moveTo, id))
+            else d.execSQL("DELETE FROM rules WHERE category_id=?", arrayOf(id))
+            d.execSQL("DELETE FROM budgets WHERE category_id=?", arrayOf(id))
+            d.execSQL("DELETE FROM categories WHERE id=?", arrayOf(id))
+            d.setTransactionSuccessful()
+        } finally {
+            d.endTransaction()
+        }
+    }
+
     // ---------- records ----------
     private fun toRec(c: Cursor) = Rec(
         c.getLong(0), c.getLong(1), c.getInt(2), c.getLong(3), c.getString(4),

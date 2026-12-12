@@ -6,7 +6,9 @@
  */
 package com.artha.app
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.togetherWith
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animate
@@ -45,6 +47,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -321,9 +324,10 @@ fun TxnRow(
     val c = Artha.c
     val cat = cats[r.categoryId]
     val isT = r.type == TRANSFER
-    val title = r.note.ifBlank { if (isT) "Transfer" else cat?.name ?: "Transaction" }
+    // The category is the headline; the note (or, without one, the account) is the second line.
+    val title = if (isT) "Transfer" else cat?.name ?: "Uncategorised"
     val meta = if (isT) "${accounts[r.accountId]?.name ?: "-"} → ${accounts[r.toAccountId]?.name ?: "-"}"
-    else "${cat?.name ?: "-"} · ${accounts[r.accountId]?.name ?: "-"}"
+    else r.note.ifBlank { accounts[r.accountId]?.name ?: "" }
     Row(
         modifier.fillMaxWidth().pressable(onClick = onClick).heightIn(min = 68.dp).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -424,3 +428,32 @@ fun PaddingValues.plusBottom(extra: Dp): PaddingValues = PaddingValues(
     top = calculateTopPadding(), end = calculateRightPadding(androidx.compose.ui.unit.LayoutDirection.Ltr),
     bottom = calculateBottomPadding() + extra
 )
+
+/** "Are you sure?" pop-up. */
+@Composable
+fun ConfirmDialog(
+    title: String, text: String, confirmLabel: String, onConfirm: () -> Unit, onDismiss: () -> Unit, destructive: Boolean = true
+) {
+    val c = Artha.c
+    AlertDialog(
+        onDismissRequest = onDismiss, containerColor = c.surfaceRaised, shape = RoundedCornerShape(Radius.xl),
+        title = { Text(title, style = ArthaType.title) },
+        text = { Text(text, style = ArthaType.body, color = c.ink600) },
+        confirmButton = { ArthaButton(confirmLabel, onConfirm, style = if (destructive) BtnStyle.Destructive else BtnStyle.Text) },
+        dismissButton = { ArthaButton("Cancel", onDismiss, style = BtnStyle.Text) }
+    )
+}
+
+/** An amount that can be masked as dots, with a soft cross-fade between the two states. */
+@Composable
+fun HideableMoney(
+    paise: Long, hidden: Boolean, style: TextStyle, color: Color, modifier: Modifier = Modifier, countUp: Boolean = false
+) {
+    AnimatedContent(
+        targetState = hidden, modifier = modifier, label = "mask",
+        transitionSpec = { fadeIn(tween(Motion.M)) togetherWith fadeOut(tween(Motion.S)) }
+    ) { h ->
+        if (h) Text("₹ ••••••", style = style, color = color, maxLines = 1)
+        else MoneyText(paise, style, color, countUp = countUp)
+    }
+}

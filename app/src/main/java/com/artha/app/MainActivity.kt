@@ -90,6 +90,7 @@ fun ArthaApp() {
     var tab by rememberSaveable { mutableStateOf(0) }
     var editor by remember { mutableStateOf<Rec?>(null) }
     var settings by remember { mutableStateOf(false) }
+    var categories by remember { mutableStateOf(false) }
     val snack = remember { SnackbarHostState() }
     val pending = remember(Store.version) { Store.db.pendingCount() }
     val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -102,8 +103,9 @@ fun ArthaApp() {
     }
 
     BackHandler(enabled = editor != null) { editor = null }
-    BackHandler(enabled = editor == null && settings) { settings = false }
-    BackHandler(enabled = editor == null && !settings && tab != 0) { tab = 0 }
+    BackHandler(enabled = editor == null && categories) { categories = false }
+    BackHandler(enabled = editor == null && !categories && settings) { settings = false }
+    BackHandler(enabled = editor == null && !categories && !settings && tab != 0) { tab = 0 }
 
     CompositionLocalProvider(LocalSnack provides snack, LocalBottomPad provides (112.dp + navInset)) {
         Box(Modifier.fillMaxSize().background(c.bg)) {
@@ -143,7 +145,8 @@ fun ArthaApp() {
                     modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 12.dp)
                 )
 
-                Overlay(settings && editor == null) { SettingsScreen(onClose = { settings = false }) }
+                Overlay(settings && editor == null) { SettingsScreen(onClose = { settings = false }, onCategories = { categories = true }) }
+                Overlay(categories && editor == null) { CategoriesScreen(onClose = { categories = false }) }
                 editor?.let { rec ->
                     Overlay(true) { EditorScreen(rec, onClose = { editor = null }) }
                 }

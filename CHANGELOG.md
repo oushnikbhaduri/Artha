@@ -6,6 +6,13 @@ All notable changes to Artha are recorded here. The format follows
 
 To publish a new version: change the number in `VERSION`, add a section below with the same number, and push.
 
+## [0.6.0] - 2026-12-12
+
+### Changed
+- A new welcome experience: animated logo, sliding pages, and items that rise in one by one.
+- Permissions are now a friendly checklist. Each card explains why it is needed and ticks over when allowed, with an optional "keep running in the background" card.
+- A short "How it works" and "Private by design" introduction before your name is asked.
+
 ## [0.5.0] - 2026-12-12
 
 ### Added

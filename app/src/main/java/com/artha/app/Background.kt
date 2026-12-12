@@ -1,0 +1,172 @@
+/*
+ * Artha - Background.kt
+ *
+ * Work that happens without the UI: SMS receiver and ingestion, inbox scan, daily review reminder, boot receiver and the settings store (Prefs).
+ * SPDX-License-Identifier: MIT
+ */
+package com.artha.app
+
+import android.app.AlarmManager
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.provider.Telephony
+import java.security.MessageDigest
+import java.util.Calendar
+import kotlin.concurrent.thread
+
+class Prefs(ctx: Context) {
+    private val sp = ctx.applicationContext.getSharedPreferences("artha", Context.MODE_PRIVATE)
+    var reminderOn: Boolean
+        get() = sp.getBoolean("remOn", true)
+        set(v) = sp.edit().putBoolean("remOn", v).apply()
+    var hour: Int
+        get() = sp.getInt("hour", 21)
+        set(v) = sp.edit().putInt("hour", v).apply()
+    var minute: Int
+        get() = sp.getInt("min", 30)
+        set(v) = sp.edit().putInt("min", v).apply()
+    var defaultAccount: Long
+        get() = sp.getLong("defAcc", 0L)
+        set(v) = sp.edit().putLong("defAcc", v).apply()
+
+    var name: String
+        get() = sp.getString("name", "") ?: ""
+        set(v) = sp.edit().putString("name", v).apply()
+    var theme: Int
+        get() = sp.getInt("theme", 0)
+        set(v) = sp.edit().putInt("theme", v).apply()
+    var onboarded: Boolean
+        get() = sp.getBoolean("onboarded", false)
+        set(v) = sp.edit().putBoolean("onboarded", v).apply()
+
+    /** Comma-separated sender names to accept (e.g. "BANDHN"). Empty = accept every sender. */
+    var senders: String
+        get() = sp.getString("senders", "") ?: ""
+        set(v) = sp.edit().putString("senders", v).apply()
+}
+
+object SmsIngest {
+    private fun sha(s: String) = MessageDigest.getInstance("SHA-1").digest(s.toByteArray())
+        .joinToString("") { "%02x".format(it) }
+
+    /** Parses one SMS and queues it if it looks like a bank transaction. Returns true if queued. */
+    fun handle(ctx: Context, sender: String, body: String, time: Long): Boolean {
+        val allow = Prefs(ctx).senders.split(",").map { it.trim().lowercase() }.filter { it.isNotEmpty() }
+        if (allow.isNotEmpty() && allow.none { sender.lowercase().contains(it) }) return false
+        val p = SmsParser.parse(body) ?: return false
+        val db = Db.get(ctx)
+        if (p.ref.isNotEmpty() && db.refSeen(p.ref)) return false
+        return db.insertPending(
+            Pending(0, sender, body, time, p.amount, p.debit, p.payee, p.ref, p.tail, p.balance),
+            sha(sender + "|" + body)
+        )
+    }
+
+    /** Reads the SMS inbox for the last [days] days, to catch anything missed. Returns how many were queued. */
+    fun scan(ctx: Context, days: Int): Int {
+        val since = System.currentTimeMillis() - days * 86_400_000L
+        var added = 0
+        ctx.contentResolver.query(
+            Telephony.Sms.Inbox.CONTENT_URI,
+            arrayOf(Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE),
+            "date>?", arrayOf(since.toString()), "date ASC"
+        )?.use { c ->
+            while (c.moveToNext()) {
+                if (handle(ctx, c.getString(0) ?: "", c.getString(1) ?: "", c.getLong(2))) added++
+            }
+        }
+        return added
+    }
+}
+
+/** Wakes up for every incoming SMS, even when the app isn't running. */
+class SmsReceiver : BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent) {
+        if (intent.action != Telephony.Sms.Intents.SMS_RECEIVED_ACTION) return
+        val msgs = Telephony.Sms.Intents.getMessagesFromIntent(intent) ?: return
+        if (msgs.isEmpty()) return
+        val sender = msgs[0].originatingAddress ?: ""
+        val body = msgs.joinToString("") { it.messageBody ?: "" }
+        val time = msgs[0].timestampMillis
+        val pending = goAsync()
+        thread {
+            try {
+                SmsIngest.handle(ctx, sender, body, time)
+            } finally {
+                pending.finish()
+            }
+        }
+    }
+}
+
+object Reminder {
+    fun schedule(ctx: Context) {
+        val prefs = Prefs(ctx)
+        val am = ctx.getSystemService(AlarmManager::class.java)
+        val pi = PendingIntent.getBroadcast(
+            ctx, 1, Intent(ctx, ReminderReceiver::class.java),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        if (!prefs.reminderOn) {
+            am.cancel(pi)
+            return
+        }
+        val c = Calendar.getInstance().apply {
+            set(Calendar.HOUR_OF_DAY, prefs.hour)
+            set(Calendar.MINUTE, prefs.minute)
+            set(Calendar.SECOND, 0)
+            set(Calendar.MILLISECOND, 0)
+            if (timeInMillis <= System.currentTimeMillis()) add(Calendar.DAY_OF_YEAR, 1)
+        }
+        val exactOk = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()
+        if (exactOk) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, c.timeInMillis, pi)
+        else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, c.timeInMillis, pi)
+    }
+}
+
+class ReminderReceiver : BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent) {
+        try {
+            val n = Db.get(ctx).pendingCount()
+            if (n > 0) notifyPending(ctx, n)
+        } finally {
+            Reminder.schedule(ctx) // set up tomorrow's alarm
+        }
+    }
+
+    private fun notifyPending(ctx: Context, n: Int) {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) return
+        val nm = ctx.getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(NotificationChannel("review", "Daily review", NotificationManager.IMPORTANCE_DEFAULT))
+        val open = PendingIntent.getActivity(
+            ctx, 2,
+            Intent(ctx, MainActivity::class.java).putExtra("review", true)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        )
+        val note = Notification.Builder(ctx, "review")
+            .setSmallIcon(R.drawable.ic_notif)
+            .setContentTitle("Your day in money, ready in 2 minutes")
+            .setContentText(if (n == 1) "1 transaction is ready for a quick look" else "$n transactions are ready for a quick look")
+            .setContentIntent(open)
+            .setAutoCancel(true)
+            .build()
+        nm.notify(1, note)
+    }
+}
+
+/** Re-arms the daily alarm after a reboot or an app update. */
+class BootReceiver : BroadcastReceiver() {
+    override fun onReceive(ctx: Context, intent: Intent) {
+        Reminder.schedule(ctx)
+    }
+}

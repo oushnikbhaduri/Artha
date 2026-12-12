@@ -1,0 +1,10 @@
+build/
+.gradle/
+*.iml
+.idea/
+local.properties
+*.jks
+*.keystore
+*.b64
+ARTHA-SIGNING-SECRETS.txt
+notes.md

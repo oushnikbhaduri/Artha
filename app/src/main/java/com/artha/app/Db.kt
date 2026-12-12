@@ -1,0 +1,266 @@
+/*
+ * Artha - Db.kt
+ *
+ * Local SQLite database: accounts, categories, transactions, budgets, the SMS review queue and learned category rules.
+ * SPDX-License-Identifier: MIT
+ */
+package com.artha.app
+
+import android.content.ContentValues
+import android.content.Context
+import android.database.Cursor
+import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteOpenHelper
+
+const val EXPENSE = 2
+const val INCOME = 1
+const val TRANSFER = 3
+
+data class Account(val id: Long, val name: String, val icon: Int, val initial: Long, val tail: String)
+data class Category(val id: Long, val name: String, val type: Int, val icon: Int)
+data class Rec(
+    val id: Long = 0, val time: Long = System.currentTimeMillis(), val type: Int = EXPENSE,
+    val amount: Long = 0, val note: String = "", val accountId: Long = 0,
+    val categoryId: Long = 0, val toAccountId: Long = 0, val ref: String = ""
+)
+data class Pending(
+    val id: Long, val sender: String, val body: String, val received: Long, val amount: Long,
+    val debit: Boolean, val payee: String, val ref: String, val tail: String, val balance: Long
+)
+
+class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "artha.db", null, 1) {
+    companion object {
+        @Volatile private var inst: Db? = null
+        fun get(ctx: Context): Db = inst ?: synchronized(this) {
+            inst ?: Db(ctx.applicationContext).also { inst = it }
+        }
+
+        val DEFAULT_EXPENSE = listOf(
+            "Food", "Transportation", "Shopping", "Bills", "Telephone", "Health", "Education",
+            "Entertainment", "Car", "Clothing", "Home", "Insurance", "Social", "Sport", "Tax", "Person"
+        )
+        val DEFAULT_INCOME = listOf("Salary", "Refunds", "Interest", "From Person", "Awards", "Rental", "Sale")
+    }
+
+    override fun onCreate(d: SQLiteDatabase) {
+        d.execSQL("CREATE TABLE accounts(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, icon INTEGER NOT NULL DEFAULT 325, initial INTEGER NOT NULL DEFAULT 0, tail TEXT NOT NULL DEFAULT '')")
+        d.execSQL("CREATE TABLE categories(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, type INTEGER NOT NULL, icon INTEGER NOT NULL DEFAULT 0)")
+        d.execSQL("CREATE TABLE records(id INTEGER PRIMARY KEY, time INTEGER NOT NULL, type INTEGER NOT NULL, amount INTEGER NOT NULL, note TEXT NOT NULL DEFAULT '', account_id INTEGER NOT NULL, category_id INTEGER NOT NULL DEFAULT 0, to_account_id INTEGER NOT NULL DEFAULT 0, ref TEXT NOT NULL DEFAULT '')")
+        d.execSQL("CREATE INDEX idx_rec_time ON records(time)")
+        d.execSQL("CREATE INDEX idx_rec_ref ON records(ref)")
+        d.execSQL("CREATE TABLE budgets(category_id INTEGER PRIMARY KEY, lim INTEGER NOT NULL)")
+        d.execSQL("CREATE TABLE pending(id INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT UNIQUE NOT NULL, sender TEXT, body TEXT, received INTEGER, amount INTEGER, debit INTEGER, payee TEXT, ref TEXT, tail TEXT, balance INTEGER, status INTEGER NOT NULL DEFAULT 0)")
+        d.execSQL("CREATE TABLE rules(key TEXT NOT NULL, type INTEGER NOT NULL, category_id INTEGER NOT NULL, PRIMARY KEY(key, type))")
+        d.execSQL("INSERT INTO accounts(name, icon) VALUES('Cash', 301)")
+        for (n in DEFAULT_EXPENSE) d.execSQL("INSERT INTO categories(name, type) VALUES(?, ?)", arrayOf(n, EXPENSE))
+        for (n in DEFAULT_INCOME) d.execSQL("INSERT INTO categories(name, type) VALUES(?, ?)", arrayOf(n, INCOME))
+    }
+
+    override fun onUpgrade(d: SQLiteDatabase, o: Int, n: Int) {}
+
+    private fun <T> q(sql: String, args: Array<String> = emptyArray(), f: (Cursor) -> T): List<T> {
+        val out = ArrayList<T>()
+        readableDatabase.rawQuery(sql, args).use { c -> while (c.moveToNext()) out.add(f(c)) }
+        return out
+    }
+
+    fun <T> inTx(block: () -> T): T {
+        val d = writableDatabase
+        d.beginTransaction()
+        try {
+            val r = block()
+            d.setTransactionSuccessful()
+            return r
+        } finally {
+            d.endTransaction()
+        }
+    }
+
+    // ---------- accounts ----------
+    fun accounts(): List<Account> =
+        q("SELECT id,name,icon,initial,tail FROM accounts ORDER BY id") {
+            Account(it.getLong(0), it.getString(1), it.getInt(2), it.getLong(3), it.getString(4))
+        }
+
+    fun accountByName(name: String): Account? = accounts().firstOrNull { it.name.equals(name, true) }
+
+    fun addAccount(name: String, icon: Int, initial: Long, tail: String): Long {
+        val cv = ContentValues().apply { put("name", name); put("icon", icon); put("initial", initial); put("tail", tail) }
+        return writableDatabase.insert("accounts", null, cv)
+    }
+
+    fun updateAccount(a: Account) {
+        val cv = ContentValues().apply { put("name", a.name); put("initial", a.initial); put("tail", a.tail) }
+        writableDatabase.update("accounts", cv, "id=?", arrayOf(a.id.toString()))
+    }
+
+    /** Only allowed when the account has no transactions. */
+    fun deleteAccount(id: Long): Boolean {
+        val n = q("SELECT COUNT(*) FROM records WHERE account_id=? OR to_account_id=?", arrayOf(id.toString(), id.toString())) { it.getInt(0) }[0]
+        if (n > 0) return false
+        writableDatabase.delete("accounts", "id=?", arrayOf(id.toString()))
+        return true
+    }
+
+    fun balances(): Map<Long, Long> {
+        val m = HashMap<Long, Long>()
+        accounts().forEach { m[it.id] = it.initial }
+        q("SELECT account_id,type,SUM(amount) FROM records GROUP BY account_id,type") {
+            Triple(it.getLong(0), it.getInt(1), it.getLong(2))
+        }.forEach { (a, t, s) ->
+            m[a] = (m[a] ?: 0L) + (if (t == INCOME) s else -s)
+        }
+        q("SELECT to_account_id,SUM(amount) FROM records WHERE type=3 GROUP BY to_account_id") {
+            it.getLong(0) to it.getLong(1)
+        }.forEach { (a, s) -> m[a] = (m[a] ?: 0L) + s }
+        return m
+    }
+
+    // ---------- categories ----------
+    fun categories(): List<Category> =
+        q("SELECT id,name,type,icon FROM categories ORDER BY type DESC, name") {
+            Category(it.getLong(0), it.getString(1), it.getInt(2), it.getInt(3))
+        }
+
+    fun categoryByNameType(name: String, type: Int): Category? =
+        categories().firstOrNull { it.name.equals(name, true) && it.type == type }
+
+    fun addCategory(name: String, type: Int, icon: Int = 0): Long {
+        val cv = ContentValues().apply { put("name", name); put("type", type); put("icon", icon) }
+        return writableDatabase.insert("categories", null, cv)
+    }
+
+    // ---------- records ----------
+    private fun toRec(c: Cursor) = Rec(
+        c.getLong(0), c.getLong(1), c.getInt(2), c.getLong(3), c.getString(4),
+        c.getLong(5), c.getLong(6), c.getLong(7), c.getString(8)
+    )
+    private val recCols = "id,time,type,amount,note,account_id,category_id,to_account_id,ref"
+
+    fun records(from: Long, to: Long, search: String = ""): List<Rec> =
+        q(
+            "SELECT $recCols FROM records WHERE time>=? AND time<? AND (?='' OR lower(note) LIKE ?) ORDER BY time DESC",
+            arrayOf(from.toString(), to.toString(), search, "%${search.lowercase()}%")
+        ) { toRec(it) }
+
+    fun recent(limit: Int): List<Rec> =
+        q("SELECT $recCols FROM records ORDER BY time DESC LIMIT $limit") { toRec(it) }
+
+    /** Number of records per category since [since], most used first. */
+    fun categoryUse(since: Long, type: Int): List<Long> =
+        q("SELECT category_id,COUNT(*) c FROM records WHERE time>=? AND type=? GROUP BY category_id ORDER BY c DESC",
+            arrayOf(since.toString(), type.toString())) { it.getLong(0) }
+
+    fun allRecords(): List<Rec> = q("SELECT $recCols FROM records ORDER BY time") { toRec(it) }
+
+    fun hasRecord(id: Long): Boolean = q("SELECT 1 FROM records WHERE id=?", arrayOf(id.toString())) { 1 }.isNotEmpty()
+
+    /** Inserts or updates. A new record (id == 0) gets a unique id based on its timestamp. */
+    fun saveRecord(r: Rec): Long {
+        var id = r.id
+        if (id == 0L) {
+            id = r.time
+            while (hasRecord(id)) id++
+        }
+        val cv = ContentValues().apply {
+            put("id", id); put("time", r.time); put("type", r.type); put("amount", r.amount)
+            put("note", r.note); put("account_id", r.accountId); put("category_id", r.categoryId)
+            put("to_account_id", r.toAccountId); put("ref", r.ref)
+        }
+        writableDatabase.insertWithOnConflict("records", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+        return id
+    }
+
+    fun deleteRecord(id: Long) {
+        writableDatabase.delete("records", "id=?", arrayOf(id.toString()))
+    }
+
+    /** Pair(income, expense) in paise. */
+    fun monthTotals(from: Long, to: Long): Pair<Long, Long> {
+        var inc = 0L
+        var exp = 0L
+        q("SELECT type,SUM(amount) FROM records WHERE time>=? AND time<? AND type IN (1,2) GROUP BY type", arrayOf(from.toString(), to.toString())) {
+            it.getInt(0) to it.getLong(1)
+        }.forEach { (t, s) -> if (t == INCOME) inc = s else exp = s }
+        return inc to exp
+    }
+
+    fun categoryTotals(from: Long, to: Long, type: Int): List<Pair<Long, Long>> =
+        q(
+            "SELECT category_id,SUM(amount) s FROM records WHERE time>=? AND time<? AND type=? GROUP BY category_id ORDER BY s DESC",
+            arrayOf(from.toString(), to.toString(), type.toString())
+        ) { it.getLong(0) to it.getLong(1) }
+
+    fun refSeen(ref: String): Boolean =
+        q("SELECT 1 FROM records WHERE ref=? UNION SELECT 1 FROM pending WHERE ref=?", arrayOf(ref, ref)) { 1 }.isNotEmpty()
+
+    // ---------- budgets ----------
+    fun budgets(): Map<Long, Long> =
+        q("SELECT category_id,lim FROM budgets") { it.getLong(0) to it.getLong(1) }.toMap()
+
+    fun setBudget(categoryId: Long, limit: Long) {
+        if (limit <= 0) {
+            writableDatabase.delete("budgets", "category_id=?", arrayOf(categoryId.toString()))
+        } else {
+            val cv = ContentValues().apply { put("category_id", categoryId); put("lim", limit) }
+            writableDatabase.insertWithOnConflict("budgets", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+        }
+    }
+
+    // ---------- SMS queue ----------
+    fun insertPending(p: Pending, hash: String): Boolean {
+        val cv = ContentValues().apply {
+            put("hash", hash); put("sender", p.sender); put("body", p.body); put("received", p.received)
+            put("amount", p.amount); put("debit", if (p.debit) 1 else 0); put("payee", p.payee)
+            put("ref", p.ref); put("tail", p.tail); put("balance", p.balance)
+        }
+        return writableDatabase.insertWithOnConflict("pending", null, cv, SQLiteDatabase.CONFLICT_IGNORE) != -1L
+    }
+
+    fun pendingList(): List<Pending> =
+        q("SELECT id,sender,body,received,amount,debit,payee,ref,tail,balance FROM pending WHERE status=0 ORDER BY received") {
+            Pending(it.getLong(0), it.getString(1) ?: "", it.getString(2) ?: "", it.getLong(3), it.getLong(4),
+                it.getInt(5) == 1, it.getString(6) ?: "", it.getString(7) ?: "", it.getString(8) ?: "", it.getLong(9))
+        }
+
+    fun pendingCount(): Int = q("SELECT COUNT(*) FROM pending WHERE status=0") { it.getInt(0) }[0]
+
+    fun setPendingStatus(id: Long, status: Int) {
+        val cv = ContentValues().apply { put("status", status) }
+        writableDatabase.update("pending", cv, "id=?", arrayOf(id.toString()))
+    }
+
+    /** Confirm a queued SMS: create the record, mark it done and remember the category for this payee. */
+    fun approve(p: Pending, r: Rec, payeeKey: String) = inTx {
+        saveRecord(r.copy(ref = p.ref))
+        setPendingStatus(p.id, 1)
+        if (r.type != TRANSFER && payeeKey.length >= 4 && r.categoryId > 0) learn(payeeKey, r.type, r.categoryId)
+    }
+
+    // ---------- learned rules ----------
+    fun rules(): Map<Pair<String, Int>, Long> =
+        q("SELECT key,type,category_id FROM rules") { (it.getString(0) to it.getInt(1)) to it.getLong(2) }.toMap()
+
+    fun learn(key: String, type: Int, categoryId: Long) {
+        val cv = ContentValues().apply { put("key", key); put("type", type); put("category_id", categoryId) }
+        writableDatabase.insertWithOnConflict("rules", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
+    }
+
+    /** Rebuild rules from past transactions: the most common category per payee wins. */
+    fun relearnFromHistory(): Int {
+        val counts = HashMap<Pair<String, Int>, HashMap<Long, Int>>()
+        q("SELECT note,type,category_id FROM records WHERE type IN (1,2) AND category_id>0 AND note!=''") {
+            Triple(it.getString(0), it.getInt(1), it.getLong(2))
+        }.forEach { (note, type, cat) ->
+            val key = Suggest.keyFromNote(note)
+            if (key.length >= 4) {
+                val m = counts.getOrPut(key to type) { HashMap() }
+                m[cat] = (m[cat] ?: 0) + 1
+            }
+        }
+        inTx {
+            counts.forEach { (k, m) -> learn(k.first, k.second, m.maxByOrNull { it.value }!!.key) }
+        }
+        return counts.size
+    }
+}

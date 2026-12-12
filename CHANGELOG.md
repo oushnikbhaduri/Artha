@@ -1,0 +1,26 @@
+# Changelog
+
+All notable changes to Artha are recorded here. The format follows
+[Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
+[Semantic Versioning](https://semver.org/). Each release on GitHub shows the matching section as its notes.
+
+To publish a new version: change the number in `VERSION`, add a section below with the same number, and push.
+
+## [0.5.0] - 2026-12-12
+
+### Added
+- Analysis tab with category breakdown, income against spending, spending pace, weekday pattern, income sources, top payees and budgets.
+- Artha asks for your name when you first open it, together with the permission requests.
+- Updates: when you open the app and a newer version exists, Artha downloads and installs it in place. No account or token needed.
+- Versioned releases with notes, using semantic versioning.
+
+### Changed
+- New look based on the Artha logo: deep maroon, saffron and warm cream.
+- New launcher icon.
+- Reports moved into the Analysis tab.
+
+### Removed
+- The default name that used to be filled in for everyone.
+
+### Security
+- The signing key is no longer stored in the repository.

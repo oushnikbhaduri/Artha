@@ -16,6 +16,8 @@ you or your transactions. (Like any web request, GitHub can see your IP address.
 **Backups.** "Export backup" writes a file you choose. Keep it somewhere safe: it contains your
 transactions. Android's own cloud backup is switched off for Artha.
 
+**Profile and app lock.** Your profile picture, email, mobile number and city are optional and are kept only inside the app's private storage on your phone. The app-lock PIN is stored only as a salted hash, never as the digits. Fingerprint checks are done by Android itself; Artha never sees your fingerprint. A forgotten PIN cannot be recovered, because there is no account or server to reset it.
+
 **Deleting your data.** Uninstalling Artha, or clearing its storage in Android settings, removes everything it holds.
 
 **Permissions.** Read and receive SMS (find bank messages), notifications (the review reminder),

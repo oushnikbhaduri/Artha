@@ -219,7 +219,7 @@ fun rememberTilt(enabled: Boolean): State<Offset> {
 fun ArthaNavBar(selected: Int, onSelect: (Int) -> Unit, reviewCount: Int, modifier: Modifier = Modifier) {
     val c = Artha.c
     val shape = RoundedCornerShape(Radius.xl)
-    val items = listOf(Ic.House to "Home", Ic.Inbox to "Review", Ic.ChartPie to "Analysis", Ic.List to "Activity")
+    val items = listOf(Ic.House to "Home", Ic.Inbox to "Review", Ic.ChartPie to "Analysis", Ic.List to "Transactions")
     BoxWithConstraints(
         modifier.padding(horizontal = 16.dp).fillMaxWidth().height(72.dp)
             .elev(2, shape).clip(shape).background(c.surface.copy(alpha = 0.95f))

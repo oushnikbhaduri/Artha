@@ -4,7 +4,7 @@
 > Wherever this document says "forest green", read "maroon"; the token names (`forest-900` and so on) were kept
 > to avoid renaming everything. The values in `Theme.kt` are the source of truth. Key values (light): maroon
 > `#5A0A10` / `#8B0A0F` / `#A9302A`, peach tint `#FBE0CA`, saffron highlight `#E67E00`, cream background `#FFF6EB`,
-> warm ink `#2B1412`. The app now has four tabs: Home, Review, Analysis, Activity.
+> warm ink `#2B1412`. The app now has four tabs: Home, Review, Analysis, Transactions, plus a left menu (accounts, categories, feedback, updates, profile, settings).
 
 
 Version 1.0, December 2026. This is the source of truth for how Artha looks, moves and speaks.

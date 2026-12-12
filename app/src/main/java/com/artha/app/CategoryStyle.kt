@@ -44,7 +44,30 @@ object CategoryStyle {
         s(0xFFF6DDEB, 0xFFA3467A, Ic.Tag), s(0xFFE5F0E4, 0xFF4C7A45, Ic.Tag)
     )
 
+    private var custom: Map<String, CatStyle> = emptyMap()
+
+    /** Picks up the symbol and colour the person chose for each category. Called whenever categories change. */
+    fun refresh(cats: List<Category>) {
+        val m = HashMap<String, CatStyle>()
+        for (c in cats) {
+            if (c.sym <= 0 && c.color <= 0) continue
+            val base = auto(c.name)
+            val col = CategoryLook.colors.getOrNull(c.color - 1)
+            m[c.name.trim().lowercase()] = CatStyle(
+                col?.first ?: base.tint, col?.second ?: base.tone,
+                CategoryLook.symbols.getOrNull(c.sym - 1) ?: base.icon
+            )
+        }
+        custom = m
+    }
+
     fun of(name: String?): CatStyle {
+        val key = name?.trim()?.lowercase() ?: return fallback
+        custom[key]?.let { return it }
+        return auto(name)
+    }
+
+    fun auto(name: String?): CatStyle {
         val key = name?.trim()?.lowercase() ?: return fallback
         map[key]?.let { return it }
         if (key.isEmpty()) return fallback
@@ -53,4 +76,26 @@ object CategoryStyle {
 
     /** Colour used for a category in charts: its deep tone. */
     fun chartColor(name: String?): Color = of(name).tone
+}
+
+/** What a person can pick from when styling a category. Append only: saved categories store positions in these lists. */
+object CategoryLook {
+    val symbols: List<Int> = listOf(
+        Ic.Utensils, Ic.Coffee, Ic.Pizza, Ic.Salad, Ic.Beer, Ic.Wine, Ic.Cake, Ic.ShoppingCart, Ic.ShoppingBag, Ic.Shirt,
+        Ic.House, Ic.Sofa, Ic.Car, Ic.Fuel, Ic.Bus, Ic.TrainFront, Ic.Plane, Ic.Bike, Ic.Truck, Ic.Smartphone,
+        Ic.Wifi, Ic.Zap, Ic.Droplets, Ic.Tv, Ic.Clapperboard, Ic.Music, Ic.Gamepad2, Ic.Popcorn, Ic.Gift, Ic.HeartPulse,
+        Ic.Pill, Ic.Stethoscope, Ic.Dumbbell, Ic.GraduationCap, Ic.BookOpen, Ic.Baby, Ic.PawPrint, Ic.Wrench, Ic.Hammer, Ic.Scissors,
+        Ic.Briefcase, Ic.Laptop, Ic.Landmark, Ic.PiggyBank, Ic.Coins, Ic.Banknote, Ic.TrendingUp, Ic.HandCoins, Ic.Users, Ic.UserRound,
+        Ic.ShieldCheck, Ic.Receipt, Ic.Ticket, Ic.Trophy, Ic.Star, Ic.Leaf, Ic.Globe, Ic.Package, Ic.Building2, Ic.Rocket
+    )
+
+    /** Soft tint and deep tone pairs. */
+    val colors: List<Pair<Color, Color>> = listOf(
+        Color(0xFFFCE6D8) to Color(0xFFB5602E), Color(0xFFDDEBFA) to Color(0xFF2F6DB0),
+        Color(0xFFF6DDEB) to Color(0xFFA3467A), Color(0xFFE7E2F8) to Color(0xFF5E4BA8),
+        Color(0xFFDDF1F4) to Color(0xFF2B8392), Color(0xFFFBE0E0) to Color(0xFFB54848),
+        Color(0xFFE5F0E4) to Color(0xFF4C7A45), Color(0xFFF6EBCD) to Color(0xFFA07A1F),
+        Color(0xFFDCF0E5) to Color(0xFF2E7A55), Color(0xFFE4EDF1) to Color(0xFF45667A),
+        Color(0xFFF4E9DD) to Color(0xFF8C6239), Color(0xFFEDEAE5) to Color(0xFF6B635A)
+    )
 }

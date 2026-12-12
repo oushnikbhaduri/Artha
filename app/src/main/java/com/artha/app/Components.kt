@@ -89,6 +89,8 @@ import kotlin.math.abs
 
 val LocalSnack = staticCompositionLocalOf<SnackbarHostState> { error("SnackbarHostState not provided") }
 val LocalBottomPad = staticCompositionLocalOf { 120.dp }
+/** Opens the left menu. */
+val LocalOpenDrawer = staticCompositionLocalOf<() -> Unit> { {} }
 
 /** The accent used for active states: deeper in light mode, lighter in dark mode. */
 val ArthaColors.accent: Color get() = if (dark) forest500 else forest700
@@ -328,23 +330,26 @@ fun TxnRow(
     val title = if (isT) "Transfer" else cat?.name ?: "Uncategorised"
     val meta = if (isT) "${accounts[r.accountId]?.name ?: "-"} → ${accounts[r.toAccountId]?.name ?: "-"}"
     else r.note.ifBlank { accounts[r.accountId]?.name ?: "" }
-    Row(
-        modifier.fillMaxWidth().pressable(onClick = onClick).heightIn(min = 68.dp).padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        if (isT) TransferTile() else CategoryTile(cat?.name)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, style = ArthaType.bodyStrong, color = c.ink900, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(meta, style = ArthaType.label, color = c.ink400, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Column(modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().pressable(onClick = onClick).heightIn(min = 56.dp).padding(vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            if (isT) TransferTile(size = 40.dp) else CategoryTile(cat?.name, size = 40.dp)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, style = ArthaType.bodyStrong, color = c.ink900, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(meta, style = ArthaType.label, color = c.ink400, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Spacer(Modifier.width(8.dp))
+            val (sign, col) = when (r.type) {
+                INCOME -> "+" to c.income
+                EXPENSE -> "−" to c.spend
+                else -> "" to c.ink600
+            }
+            MoneyText(r.amount, ArthaType.amountM, col, sign = sign)
         }
-        Spacer(Modifier.width(8.dp))
-        val (sign, col) = when (r.type) {
-            INCOME -> "+" to c.income
-            EXPENSE -> "−" to c.spend
-            else -> "" to c.ink600
-        }
-        MoneyText(r.amount, ArthaType.amountS, col, sign = sign)
+        Box(Modifier.padding(start = 52.dp).fillMaxWidth().height(1.dp).background(c.line.copy(alpha = 0.7f)))
     }
 }
 

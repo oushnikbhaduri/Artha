@@ -14,6 +14,7 @@ import android.widget.Toast
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -28,13 +29,21 @@ object Store {
     var themeMode by mutableIntStateOf(0)
     /** Keys of list items that already played their entrance animation. */
     val entered = HashSet<String>()
+    /** True while balances are shown on request (the eye). Hides itself again after a short while. */
+    var revealed by mutableStateOf(false)
+    /** Set by the Accounts page to open Transactions filtered to one account. */
+    var requestAccountFilter by mutableLongStateOf(0L)
 
     fun init(ctx: Context) {
         db = Db.get(ctx)
         themeMode = Prefs(ctx).theme
+        CategoryStyle.refresh(db.categories())
     }
 
-    fun bump() { version++ }
+    fun bump() {
+        CategoryStyle.refresh(db.categories())
+        version++
+    }
 }
 
 /** What has been approved in the current review session, for the progress bar and the celebration. */
@@ -85,6 +94,19 @@ object Dates {
     fun dayShort(ms: Long): String = SimpleDateFormat("EEE, d MMM", Locale.ENGLISH).format(Date(ms))
     fun time(ms: Long): String = SimpleDateFormat("h:mm a", Locale.ENGLISH).format(Date(ms))
     fun dayKey(ms: Long): String = SimpleDateFormat("yyyyMMdd", Locale.ENGLISH).format(Date(ms))
+
+    fun dayStart(ms: Long): Long = Calendar.getInstance().apply {
+        timeInMillis = ms
+        set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
+    }.timeInMillis
+
+    fun addDays(ms: Long, n: Int): Long = Calendar.getInstance().apply { timeInMillis = ms; add(Calendar.DAY_OF_YEAR, n) }.timeInMillis
+
+    fun rangeLabel(from: Long, to: Long): String {
+        val sameYear = SimpleDateFormat("yyyy", Locale.ENGLISH).let { it.format(Date(from)) == it.format(Date(to)) }
+        val a = SimpleDateFormat(if (sameYear) "d MMM" else "d MMM yyyy", Locale.ENGLISH).format(Date(from))
+        return "$a – " + SimpleDateFormat("d MMM yyyy", Locale.ENGLISH).format(Date(to))
+    }
 
     fun greeting(): String {
         val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)

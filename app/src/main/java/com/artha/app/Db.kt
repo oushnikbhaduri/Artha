@@ -17,7 +17,8 @@ const val INCOME = 1
 const val TRANSFER = 3
 
 data class Account(val id: Long, val name: String, val icon: Int, val initial: Long, val tail: String)
-data class Category(val id: Long, val name: String, val type: Int, val icon: Int)
+/** [sym] and [color] are 1-based picks from [CategoryLook]; 0 means automatic. [icon] is only kept for .mbak files. */
+data class Category(val id: Long, val name: String, val type: Int, val icon: Int, val sym: Int = 0, val color: Int = 0, val note: String = "")
 data class Rec(
     val id: Long = 0, val time: Long = System.currentTimeMillis(), val type: Int = EXPENSE,
     val amount: Long = 0, val note: String = "", val accountId: Long = 0,
@@ -28,7 +29,7 @@ data class Pending(
     val debit: Boolean, val payee: String, val ref: String, val tail: String, val balance: Long
 )
 
-class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "artha.db", null, 1) {
+class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "artha.db", null, 2) {
     companion object {
         @Volatile private var inst: Db? = null
         fun get(ctx: Context): Db = inst ?: synchronized(this) {
@@ -44,7 +45,7 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "artha.db", n
 
     override fun onCreate(d: SQLiteDatabase) {
         d.execSQL("CREATE TABLE accounts(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, icon INTEGER NOT NULL DEFAULT 325, initial INTEGER NOT NULL DEFAULT 0, tail TEXT NOT NULL DEFAULT '')")
-        d.execSQL("CREATE TABLE categories(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, type INTEGER NOT NULL, icon INTEGER NOT NULL DEFAULT 0)")
+        d.execSQL("CREATE TABLE categories(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, type INTEGER NOT NULL, icon INTEGER NOT NULL DEFAULT 0, sym INTEGER NOT NULL DEFAULT 0, color INTEGER NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT '')")
         d.execSQL("CREATE TABLE records(id INTEGER PRIMARY KEY, time INTEGER NOT NULL, type INTEGER NOT NULL, amount INTEGER NOT NULL, note TEXT NOT NULL DEFAULT '', account_id INTEGER NOT NULL, category_id INTEGER NOT NULL DEFAULT 0, to_account_id INTEGER NOT NULL DEFAULT 0, ref TEXT NOT NULL DEFAULT '')")
         d.execSQL("CREATE INDEX idx_rec_time ON records(time)")
         d.execSQL("CREATE INDEX idx_rec_ref ON records(ref)")
@@ -56,7 +57,13 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "artha.db", n
         for (n in DEFAULT_INCOME) d.execSQL("INSERT INTO categories(name, type) VALUES(?, ?)", arrayOf(n, INCOME))
     }
 
-    override fun onUpgrade(d: SQLiteDatabase, o: Int, n: Int) {}
+    override fun onUpgrade(d: SQLiteDatabase, o: Int, n: Int) {
+        if (o < 2) {
+            d.execSQL("ALTER TABLE categories ADD COLUMN sym INTEGER NOT NULL DEFAULT 0")
+            d.execSQL("ALTER TABLE categories ADD COLUMN color INTEGER NOT NULL DEFAULT 0")
+            d.execSQL("ALTER TABLE categories ADD COLUMN note TEXT NOT NULL DEFAULT ''")
+        }
+    }
 
     private fun <T> q(sql: String, args: Array<String> = emptyArray(), f: (Cursor) -> T): List<T> {
         val out = ArrayList<T>()
@@ -95,6 +102,15 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "artha.db", n
     }
 
     /** Only allowed when the account has no transactions. */
+    fun accountCounts(): Map<Long, Int> {
+        val m = HashMap<Long, Int>()
+        q("SELECT account_id, to_account_id FROM records") { it.getLong(0) to it.getLong(1) }.forEach { (a, b) ->
+            m[a] = (m[a] ?: 0) + 1
+            if (b > 0 && b != a) m[b] = (m[b] ?: 0) + 1
+        }
+        return m
+    }
+
     fun deleteAccount(id: Long): Boolean {
         val n = q("SELECT COUNT(*) FROM records WHERE account_id=? OR to_account_id=?", arrayOf(id.toString(), id.toString())) { it.getInt(0) }[0]
         if (n > 0) return false
@@ -118,8 +134,8 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "artha.db", n
 
     // ---------- categories ----------
     fun categories(): List<Category> =
-        q("SELECT id,name,type,icon FROM categories ORDER BY type DESC, name") {
-            Category(it.getLong(0), it.getString(1), it.getInt(2), it.getInt(3))
+        q("SELECT id,name,type,icon,sym,color,note FROM categories ORDER BY type DESC, name") {
+            Category(it.getLong(0), it.getString(1), it.getInt(2), it.getInt(3), it.getInt(4), it.getInt(5), it.getString(6))
         }
 
     fun categoryByNameType(name: String, type: Int): Category? =
@@ -130,8 +146,14 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "artha.db", n
         return writableDatabase.insert("categories", null, cv)
     }
 
-    fun renameCategory(id: Long, name: String) {
-        writableDatabase.update("categories", ContentValues().apply { put("name", name) }, "id=?", arrayOf(id.toString()))
+    fun addCategoryFull(name: String, type: Int, sym: Int, color: Int, note: String): Long {
+        val cv = ContentValues().apply { put("name", name); put("type", type); put("sym", sym); put("color", color); put("note", note) }
+        return writableDatabase.insert("categories", null, cv)
+    }
+
+    fun updateCategory(id: Long, name: String, sym: Int, color: Int, note: String) {
+        val cv = ContentValues().apply { put("name", name); put("sym", sym); put("color", color); put("note", note) }
+        writableDatabase.update("categories", cv, "id=?", arrayOf(id.toString()))
     }
 
     /** Number of transactions per category id. */

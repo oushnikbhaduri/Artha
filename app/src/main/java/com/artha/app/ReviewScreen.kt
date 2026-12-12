@@ -117,11 +117,17 @@ fun ReviewScreen(onHome: () -> Unit) {
         headerMax = 124.dp,
         header = {
             Column(Modifier.fillMaxSize().padding(horizontal = 20.dp), verticalArrangement = Arrangement.Center) {
-                Text("Today's review", style = ArthaType.title, color = Color.White)
-                Text(
-                    if (list.isEmpty()) "Nothing waiting" else "${Session.approved + 1} of $total",
-                    style = ArthaType.label, color = Color.White.copy(alpha = 0.75f)
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircleIconButton(Ic.Menu, "Menu", LocalOpenDrawer.current)
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text("Today's review", style = ArthaType.title, color = Color.White)
+                        Text(
+                            if (list.isEmpty()) "Nothing waiting" else "${Session.approved + 1} of $total",
+                            style = ArthaType.label, color = Color.White.copy(alpha = 0.75f)
+                        )
+                    }
+                }
                 Spacer(Modifier.height(10.dp))
                 ProgressLine(progress, track = Color.White.copy(alpha = 0.18f), fill = c.gold500, height = 8.dp)
             }

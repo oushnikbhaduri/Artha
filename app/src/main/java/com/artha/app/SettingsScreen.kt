@@ -1,7 +1,7 @@
 /*
  * Artha - SettingsScreen.kt
  *
- * Settings: name, appearance, SMS and reminder options, backup import and export, categories and version information.
+ * Settings: appearance, app lock, home privacy, SMS and reminder options, backup import and export, and version information.
  * SPDX-License-Identifier: MIT
  */
 package com.artha.app
@@ -44,14 +44,17 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun SettingsScreen(onClose: () -> Unit, onCategories: () -> Unit) {
+fun SettingsScreen(onClose: () -> Unit) {
     val ctx = LocalContext.current
     val c = Artha.c
     val scope = rememberCoroutineScope()
     val v = Store.version
     val prefs = remember { Prefs(ctx) }
     val accounts = remember(v) { Store.db.accounts() }
-    var name by remember { mutableStateOf(prefs.name) }
+    var pinFlow by remember { mutableStateOf<PinFlowKind?>(null) }
+    var lockOn by remember { mutableStateOf(AppLock.isSet(ctx)) }
+    var bioOn by remember { mutableStateOf(prefs.useBiometric) }
+    val bioAvailable = remember { AppLock.biometricAvailable(ctx) }
     var senders by remember { mutableStateOf(prefs.senders) }
     var remOn by remember { mutableStateOf(prefs.reminderOn) }
 
@@ -85,6 +88,7 @@ fun SettingsScreen(onClose: () -> Unit, onCategories: () -> Unit) {
         }
     }
 
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
     SubScreen("Settings", onBack = onClose) {
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -92,12 +96,50 @@ fun SettingsScreen(onClose: () -> Unit, onCategories: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
             item {
-                GroupCard("You") {
-                    ArthaField(name, { name = it.take(30); prefs.name = name }, "Your name")
-                    Column(Modifier.padding(top = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text("Appearance", style = ArthaType.label, color = c.ink400)
-                        Segmented(listOf("System", "Light", "Dark"), Store.themeMode, { Store.themeMode = it; prefs.theme = it })
+                GroupCard("Appearance") {
+                    Segmented(listOf("System", "Light", "Dark"), Store.themeMode, { Store.themeMode = it; prefs.theme = it })
+                }
+            }
+            item {
+                GroupCard("Security") {
+                    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Lock Artha with a PIN", style = ArthaType.body, color = c.ink600)
+                            Text("Asked every time the app opens", style = ArthaType.label, color = c.ink400)
+                        }
+                        Switch(
+                            checked = lockOn, onCheckedChange = { pinFlow = if (it) PinFlowKind.Create else PinFlowKind.Remove },
+                            colors = SwitchDefaults.colors(
+                                checkedTrackColor = c.forest500, checkedThumbColor = androidx.compose.ui.graphics.Color.White,
+                                uncheckedTrackColor = c.line, uncheckedBorderColor = c.line, uncheckedThumbColor = c.ink400
+                            )
+                        )
                     }
+                    if (lockOn) {
+                        Divider()
+                        InfoRow("Change PIN", "", onClick = { pinFlow = PinFlowKind.Change }, trailing = Ic.KeyRound)
+                        if (bioAvailable) {
+                            Divider()
+                            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("Unlock with fingerprint", style = ArthaType.body, color = c.ink600, modifier = Modifier.weight(1f))
+                                Switch(
+                                    checked = bioOn,
+                                    onCheckedChange = { want ->
+                                        if (!want) { bioOn = false; prefs.useBiometric = false }
+                                        else AppLock.promptBiometric(ctx, "Confirm to turn on") { bioOn = true; prefs.useBiometric = true }
+                                    },
+                                    colors = SwitchDefaults.colors(
+                                        checkedTrackColor = c.forest500, checkedThumbColor = androidx.compose.ui.graphics.Color.White,
+                                        uncheckedTrackColor = c.line, uncheckedBorderColor = c.line, uncheckedThumbColor = c.ink400
+                                    )
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        "There is no way to recover a forgotten PIN, because your data lives only on this phone. Export a backup first.",
+                        style = ArthaType.label, color = c.ink400, modifier = Modifier.padding(top = 8.dp)
+                    )
                 }
             }
             item {
@@ -184,8 +226,6 @@ fun SettingsScreen(onClose: () -> Unit, onCategories: () -> Unit) {
                     InfoRow("Relearn categories", "From history", onClick = {
                         val n = Store.db.relearnFromHistory(); toast(ctx, "Learned $n payees from your history"); Store.bump()
                     }, trailing = Ic.RotateCcw)
-                    Divider()
-                    InfoRow("Categories", "Add, rename, delete", onClick = onCategories, trailing = Ic.Tags)
                 }
             }
             item {
@@ -206,4 +246,14 @@ fun SettingsScreen(onClose: () -> Unit, onCategories: () -> Unit) {
             }
         }
     }
+    pinFlow?.let { kind ->
+        PinFlow(kind) { done ->
+            pinFlow = null
+            lockOn = AppLock.isSet(ctx)
+            if (!lockOn) bioOn = false
+            if (done && kind == PinFlowKind.Create && bioAvailable) toast(ctx, "PIN is on. You can add fingerprint unlock below.")
+        }
+    }
+    }
 }
+

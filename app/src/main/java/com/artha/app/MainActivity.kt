@@ -27,6 +27,12 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -59,6 +65,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(AColor.TRANSPARENT))
         super.onCreate(savedInstanceState)
         Store.init(this)
+        Avatar.init(this)
+        AppLock.onColdStart(this)
         Reminder.schedule(this)
         if (intent?.getBooleanExtra("review", false) == true) Store.requestTab = 1
         setContent {
@@ -75,6 +83,16 @@ class MainActivity : ComponentActivity() {
         if (intent.getBooleanExtra("review", false)) Store.requestTab = 1
     }
 
+    override fun onStart() {
+        super.onStart()
+        AppLock.onStart(this)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        AppLock.onStop()
+    }
+
     override fun onResume() {
         super.onResume()
         Store.bump() // pick up SMS that arrived while the app was closed
@@ -89,8 +107,9 @@ fun ArthaApp() {
     var onboarded by remember { mutableStateOf(Prefs(ctx).onboarded) }
     var tab by rememberSaveable { mutableStateOf(0) }
     var editor by remember { mutableStateOf<Rec?>(null) }
-    var settings by remember { mutableStateOf(false) }
-    var categories by remember { mutableStateOf(false) }
+    var dest by remember { mutableStateOf<Dest?>(null) }
+    val drawer = rememberDrawerState(DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
     val snack = remember { SnackbarHostState() }
     val pending = remember(Store.version) { Store.db.pendingCount() }
     val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -102,61 +121,87 @@ fun ArthaApp() {
         }
     }
 
-    BackHandler(enabled = editor != null) { editor = null }
-    BackHandler(enabled = editor == null && categories) { categories = false }
-    BackHandler(enabled = editor == null && !categories && settings) { settings = false }
-    BackHandler(enabled = editor == null && !categories && !settings && tab != 0) { tab = 0 }
+    // Balances shown with the eye hide themselves again, and always when the app locks.
+    LaunchedEffect(Store.revealed) { if (Store.revealed) { delay(10_000); Store.revealed = false } }
+    LaunchedEffect(AppLock.locked) { if (AppLock.locked) Store.revealed = false }
 
-    CompositionLocalProvider(LocalSnack provides snack, LocalBottomPad provides (112.dp + navInset)) {
+    BackHandler(enabled = editor == null && dest == null && tab != 0) { tab = 0 }
+    BackHandler(enabled = editor == null && dest != null) { dest = null }
+    BackHandler(enabled = editor != null) { editor = null }
+    BackHandler(enabled = drawer.isOpen) { scope.launch { drawer.close() } }
+
+    CompositionLocalProvider(
+        LocalSnack provides snack, LocalBottomPad provides (112.dp + navInset),
+        LocalOpenDrawer provides { scope.launch { drawer.open() } }
+    ) {
         Box(Modifier.fillMaxSize().background(c.bg)) {
             if (!onboarded) {
                 Onboarding { onboarded = true }
             } else {
-                AnimatedContent(
-                    targetState = tab, label = "tabs", modifier = Modifier.fillMaxSize(),
-                    transitionSpec = { fadeIn(tween(Motion.M)) togetherWith fadeOut(tween(Motion.S)) }
-                ) { t ->
-                    when (t) {
-                        0 -> HomeScreen(
-                            onReview = { tab = 1 }, onReports = { tab = 2 }, onSettings = { settings = true },
-                            onActivity = { tab = 3 }, onEdit = { editor = it }
+                ModalNavigationDrawer(
+                    drawerState = drawer,
+                    gesturesEnabled = drawer.isOpen || (tab != 1 && dest == null && editor == null),
+                    drawerContent = {
+                        ArthaDrawer(
+                            onOpen = { d -> dest = d; scope.launch { drawer.close() } },
+                            onFeedback = { toast(ctx, "Feedback is coming soon") },
+                            onCheckUpdate = { scope.launch { drawer.close() }; UpdateState.check(ctx, scope, manual = true) }
                         )
-                        1 -> ReviewScreen(onHome = { tab = 0 })
-                        2 -> AnalysisScreen()
-                        else -> ActivityScreen(onEdit = { editor = it })
+                    }
+                ) {
+                    Box(Modifier.fillMaxSize()) {
+                        AnimatedContent(
+                            targetState = tab, label = "tabs", modifier = Modifier.fillMaxSize(),
+                            transitionSpec = { fadeIn(tween(Motion.M)) togetherWith fadeOut(tween(Motion.S)) }
+                        ) { t ->
+                            when (t) {
+                                0 -> HomeScreen(
+                                    onReview = { tab = 1 }, onReports = { tab = 2 }, onProfile = { dest = Dest.Profile },
+                                    onActivity = { tab = 3 }, onEdit = { editor = it }
+                                )
+                                1 -> ReviewScreen(onHome = { tab = 0 })
+                                2 -> AnalysisScreen()
+                                else -> TransactionsScreen(onEdit = { editor = it })
+                            }
+                        }
+
+                        // Add button, on Home and Transactions.
+                        AnimatedVisibility(
+                            visible = (tab == 0 || tab == 3) && editor == null && dest == null,
+                            modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 28.dp, bottom = 100.dp),
+                            enter = scaleIn(Motion.lively()) + fadeIn(), exit = scaleOut() + fadeOut()
+                        ) {
+                            Box(
+                                Modifier.size(56.dp).elev(3, CircleShape).clip(CircleShape).background(c.gold500)
+                                    .pressable(onClick = { editor = Rec() }),
+                                contentAlignment = Alignment.Center
+                            ) { Icon(painterResource(Ic.Plus), "Add transaction", Modifier.size(26.dp), tint = c.forest900) }
+                        }
+
+                        ArthaNavBar(
+                            selected = tab, onSelect = { tab = it }, reviewCount = pending,
+                            modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 12.dp)
+                        )
+
+                        Overlay(dest == Dest.Settings && editor == null) { SettingsScreen(onClose = { dest = null }) }
+                        Overlay(dest == Dest.Accounts && editor == null) {
+                            AccountsScreen(onClose = { dest = null }, onTransactions = { a -> Store.requestAccountFilter = a.id; dest = null; tab = 3 })
+                        }
+                        Overlay(dest == Dest.Categories && editor == null) { CategoriesScreen(onClose = { dest = null }) }
+                        Overlay(dest == Dest.Profile && editor == null) { ProfileScreen(onClose = { dest = null }) }
+                        editor?.let { rec ->
+                            Overlay(true) { EditorScreen(rec, onClose = { editor = null }) }
+                        }
                     }
                 }
-
-                // Add button, on Home and Activity.
-                AnimatedVisibility(
-                    visible = (tab == 0 || tab == 3) && editor == null && !settings,
-                    modifier = Modifier.align(Alignment.BottomEnd).navigationBarsPadding().padding(end = 28.dp, bottom = 100.dp),
-                    enter = scaleIn(Motion.lively()) + fadeIn(), exit = scaleOut() + fadeOut()
-                ) {
-                    Box(
-                        Modifier.size(56.dp).elev(3, CircleShape).clip(CircleShape).background(c.gold500)
-                            .pressable(onClick = { editor = Rec() }),
-                        contentAlignment = Alignment.Center
-                    ) { Icon(painterResource(Ic.Plus), "Add transaction", Modifier.size(26.dp), tint = c.forest900) }
-                }
-
-                ArthaNavBar(
-                    selected = tab, onSelect = { tab = it }, reviewCount = pending,
-                    modifier = Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 12.dp)
-                )
-
-                Overlay(settings && editor == null) { SettingsScreen(onClose = { settings = false }, onCategories = { categories = true }) }
-                Overlay(categories && editor == null) { CategoriesScreen(onClose = { categories = false }) }
-                editor?.let { rec ->
-                    Overlay(true) { EditorScreen(rec, onClose = { editor = null }) }
-                }
             }
-            if (onboarded) UpdateHost()
+            if (onboarded && !AppLock.locked) UpdateHost()
             SnackbarHost(
                 snack, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 96.dp)
             ) { data ->
                 Snackbar(data, containerColor = c.forest900, contentColor = androidx.compose.ui.graphics.Color.White, actionColor = c.gold500)
             }
+            if (onboarded && AppLock.locked) LockScreen()
         }
     }
 }

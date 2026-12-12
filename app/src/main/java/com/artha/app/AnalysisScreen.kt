@@ -150,7 +150,11 @@ fun AnalysisScreen() {
         headerMax = 124.dp,
         header = {
             Column(Modifier.fillMaxSize().padding(horizontal = 20.dp), verticalArrangement = Arrangement.Center) {
-                Text("Analysis", style = ArthaType.title, color = Color.White)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    CircleIconButton(Ic.Menu, "Menu", LocalOpenDrawer.current)
+                    Spacer(Modifier.width(12.dp))
+                    Text("Analysis", style = ArthaType.title, color = Color.White)
+                }
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     CircleIconButton(Ic.ChevronLeft, "Previous", { off-- })

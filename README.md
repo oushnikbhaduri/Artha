@@ -15,7 +15,7 @@ when a new version is published, a pop-up appears and one tap downloads and inst
 
 - **Review queue.** Bank SMS are read as they arrive and wait in a queue. At your chosen time you get a nudge,
   swipe through the cards, adjust anything and approve. Artha learns your usual categories.
-- **Home, Activity, Analysis.** Balances, search and filters, and charts: category breakdown, income against spending,
+- **Home, Transactions, Analysis.** Balances (hidden until you tap the eye), search and filters by type, account, category and date, and charts: category breakdown, income against spending,
   spending pace against the last period, weekday pattern, income sources, top payees and budgets.
 - **Private.** No account, no server, no tracking. The only network use is checking GitHub for a new version of Artha.
   See [PRIVACY.md](PRIVACY.md).
@@ -51,7 +51,7 @@ Tests: `gradle :app:testDebugUnitTest`.
 - `Background.kt` SMS receiver, reminder, boot receiver, inbox scan, settings storage
 - `Db.kt` local SQLite database; `Suggest.kt` category learning; `MbakCodec.kt` backup import and export
 - `Theme.kt`, `Components.kt`, `Frame.kt`, `Motion` helpers: the design system ([DESIGN.md](DESIGN.md))
-- `HomeScreen.kt`, `ReviewScreen.kt`, `AnalysisScreen.kt`, `ActivityScreen.kt`, `EditorScreen.kt`, `SettingsScreen.kt`, `Onboarding.kt`: screens
+- `HomeScreen.kt`, `ReviewScreen.kt`, `AnalysisScreen.kt`, `TransactionsScreen.kt`, `Drawer.kt` (left menu), `Accounts.kt`, `Categories.kt`, `Profile.kt`, `Lock.kt` (PIN and fingerprint), `EditorScreen.kt`, `SettingsScreen.kt`, `Onboarding.kt`: screens
 - `Updater.kt`, `UpdateUi.kt`: in-app updates
 
 ## Limits

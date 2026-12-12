@@ -6,6 +6,21 @@ All notable changes to Artha are recorded here. The format follows
 
 To publish a new version: change the number in `VERSION`, add a section below with the same number, and push.
 
+## [0.8.0] - 2026-12-12
+
+### Added
+- A left menu (swipe from the edge, or tap the menu button) with Accounts, Categories, Feedback (coming soon), Check for updates, Profile and Settings.
+- Accounts page: see every account with its balance, add, edit and delete accounts, and open the transactions of one account.
+- Categories page: choose a colour, a symbol and a note for every category, besides its name.
+- Profile page: a profile picture, name, email, mobile and city. All of it stays on the phone.
+- App lock: set a 4-digit PIN in Settings → Security, and optionally unlock with your fingerprint.
+- Transactions can be filtered by type, account, category and date range, on top of the monthly view and search.
+
+### Changed
+- "Activity" is now called "Transactions", with larger dates and amounts, tighter rows and a light line between them.
+- Home no longer shows the account cards or the "you've used x%" message; the balance card is all there is.
+- Name and profile settings moved from Settings to Profile; categories moved from Settings to the menu.
+
 ## [0.7.0] - 2026-12-12
 
 ### Added

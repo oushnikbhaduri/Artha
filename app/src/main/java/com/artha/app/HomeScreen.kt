@@ -56,7 +56,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 @Composable
-fun HomeScreen(onReview: () -> Unit, onReports: () -> Unit, onSettings: () -> Unit, onActivity: () -> Unit, onEdit: (Rec) -> Unit) {
+fun HomeScreen(onReview: () -> Unit, onReports: () -> Unit, onProfile: () -> Unit, onActivity: () -> Unit, onEdit: (Rec) -> Unit) {
     val ctx = LocalContext.current
     val c = Artha.c
     val v = Store.version
@@ -74,38 +74,14 @@ fun HomeScreen(onReview: () -> Unit, onReports: () -> Unit, onSettings: () -> Un
     val shownAcc = remember(v, accMap) { accMap[prefs.balanceAccount] }
     val total = if (shownAcc != null) bal[shownAcc.id] ?: 0L else bal.values.sum()
     val balLabel = shownAcc?.name ?: "All accounts"
-    var peek by remember { mutableStateOf(false) }
-    LaunchedEffect(peek) { if (peek) { delay(10_000); peek = false } }
-    val hidden = remember(v) { prefs.balanceHidden }.let { it && !peek }
-    var editAcc by remember { mutableStateOf<Account?>(null) }
-    var addAcc by remember { mutableStateOf(false) }
-
-    // Progress line and its caring caption. Uses budgets if set, else the share of money received.
-    val budgetTotal = budgets.values.sum()
-    val spent = totals.second
-    val base = if (budgetTotal > 0) budgetTotal else totals.first
-    val frac = if (base > 0) spent.toFloat() / base else null
-    val basis = if (budgetTotal > 0) "this month's budget" else "what came in this month"
-    val caption = when {
-        frac == null -> "Add a few transactions and your month will show up here."
-        frac < 0.8f -> "You've used ${(frac * 100).roundToInt()}% of $basis. You're on track."
-        frac < 1f -> "You've used ${(frac * 100).roundToInt()}% of $basis. A little room left."
-        budgetTotal > 0 -> "You're ${Money.fmt(spent - budgetTotal)} over this month's budget. Next month is a fresh start."
-        else -> "You've spent more than came in this month. Worth a gentle look."
-    }
-    val barColor = when {
-        frac == null -> c.gold500
-        frac < 0.8f -> c.gold500
-        frac < 1f -> c.warn
-        else -> c.spend
-    }
+    val hidden = prefs.balanceHidden && !Store.revealed
 
     ScreenFrame(
-        headerMax = 262.dp, headerMin = 64.dp,
+        headerMax = 212.dp, headerMin = 64.dp,
         header = { p ->
             HomeHeader(
-                p, total, balLabel, hidden, { peek = !peek }, accounts,
-                { prefs.balanceAccount = it; Store.bump() }, name, totals.first, totals.second, frac, caption, barColor, onSettings
+                p, total, balLabel, hidden, { Store.revealed = !Store.revealed }, accounts,
+                { prefs.balanceAccount = it; Store.bump() }, name, totals.first, totals.second, onProfile
             )
         }
     ) {
@@ -134,19 +110,6 @@ fun HomeScreen(onReview: () -> Unit, onReports: () -> Unit, onSettings: () -> Un
                             Text("About 2 minutes", style = ArthaType.label, color = if (c.dark) c.gold500.copy(alpha = 0.8f) else Color(0xFF8A6417))
                         }
                         Icon(painterResource(Ic.ChevronRight), null, Modifier.size(20.dp), tint = if (c.dark) c.gold500 else Color(0xFF8A6417))
-                    }
-                }
-            }
-            item(key = "accounts") {
-                Column(Modifier.entrance("home-accounts", 1)) {
-                    Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                        SectionLabel("Accounts", Modifier.weight(1f))
-                        ArthaButton("Add", { addAcc = true }, style = BtnStyle.Text, icon = Ic.Plus)
-                    }
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PaddingValues(vertical = 6.dp)) {
-                        items(accounts, key = { it.id }) { a ->
-                            AccountChip(a, bal[a.id] ?: 0L, hidden) { editAcc = a }
-                        }
                     }
                 }
             }
@@ -189,14 +152,16 @@ fun HomeScreen(onReview: () -> Unit, onReports: () -> Unit, onSettings: () -> Un
                     EmptyState("Nothing here yet", "Your first entry is one tap away.", Ic.Wallet)
                 }
             } else {
-                items(recent, key = { "r${it.id}" }) { r ->
-                    TxnRow(r, accMap, cats, { onEdit(r) }, Modifier.entrance("home-r${r.id}", 3 + recent.indexOf(r)))
+                item(key = "recent-list") {
+                    Column(Modifier.fillMaxWidth()) {
+                        recent.forEachIndexed { i, r ->
+                            TxnRow(r, accMap, cats, { onEdit(r) }, Modifier.entrance("home-r${r.id}", 3 + i))
+                        }
+                    }
                 }
             }
         }
     }
-    editAcc?.let { AccountDialog(it) { editAcc = null } }
-    if (addAcc) AccountDialog(null) { addAcc = false }
 }
 
 /** Types the name out letter by letter the first time Home appears in a session. */
@@ -219,8 +184,7 @@ private fun Typewriter(text: String, style: androidx.compose.ui.text.TextStyle, 
 @Composable
 private fun HomeHeader(
     p: Float, total: Long, label: String, hidden: Boolean, onToggle: () -> Unit, accounts: List<Account>,
-    onPick: (Long) -> Unit, name: String, income: Long, spent: Long, frac: Float?, caption: String,
-    barColor: Color, onSettings: () -> Unit
+    onPick: (Long) -> Unit, name: String, income: Long, spent: Long, onProfile: () -> Unit
 ) {
     val c = Artha.c
     val reduce = LocalReduceMotion.current
@@ -232,6 +196,8 @@ private fun HomeHeader(
 
     Box(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
         Row(Modifier.fillMaxWidth().height(64.dp), verticalAlignment = Alignment.CenterVertically) {
+            CircleIconButton(Ic.Menu, "Menu", LocalOpenDrawer.current)
+            Spacer(Modifier.width(12.dp))
             Box(Modifier.weight(1f)) {
                 Column(Modifier.alpha(open)) {
                     Text(Dates.greeting(), style = ArthaType.label, color = Color.White.copy(alpha = 0.72f))
@@ -242,7 +208,9 @@ private fun HomeHeader(
                     maxLines = 1, overflow = TextOverflow.Ellipsis
                 )
             }
-            CircleIconButton(Ic.Settings, "Settings", onSettings)
+            Box(Modifier.size(44.dp).pressable(onClick = onProfile), contentAlignment = Alignment.Center) {
+                AvatarView(40.dp, name)
+            }
         }
         Column(Modifier.fillMaxWidth().padding(top = 72.dp).alpha(open)) {
             Column(
@@ -302,24 +270,7 @@ private fun HomeHeader(
                     Text("  this month", style = ArthaType.label, color = Color.White.copy(alpha = 0.6f))
                 }
             }
-            Spacer(Modifier.height(14.dp))
-            if (frac != null) ProgressLine(frac, track = Color.White.copy(alpha = 0.18f), fill = barColor, height = 8.dp)
-            Spacer(Modifier.height(6.dp))
-            Text(caption, style = ArthaType.label, color = Color.White.copy(alpha = 0.85f), maxLines = 2, overflow = TextOverflow.Ellipsis)
         }
-    }
-}
-
-@Composable
-private fun AccountChip(a: Account, balance: Long, hidden: Boolean, onClick: () -> Unit) {
-    val c = Artha.c
-    ArthaCard(Modifier.width(168.dp), onClick = onClick, padding = 14.dp) {
-        Box(Modifier.size(32.dp).clip(CircleShape).background(c.forest100), contentAlignment = Alignment.Center) {
-            Text(a.name.take(1).uppercase(), style = ArthaType.bodyStrong, color = c.accent)
-        }
-        Spacer(Modifier.height(10.dp))
-        Text(a.name, style = ArthaType.label, color = c.ink400, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        HideableMoney(balance, hidden, ArthaType.amountM, c.ink900)
     }
 }
 

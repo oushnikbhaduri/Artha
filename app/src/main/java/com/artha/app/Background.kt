@@ -50,6 +50,31 @@ class Prefs(ctx: Context) {
     var balanceHidden: Boolean
         get() = sp.getBoolean("balHidden", true)
         set(v) = sp.edit().putBoolean("balHidden", v).apply()
+    var email: String
+        get() = sp.getString("email", "") ?: ""
+        set(v) = sp.edit().putString("email", v).apply()
+    var phone: String
+        get() = sp.getString("phone", "") ?: ""
+        set(v) = sp.edit().putString("phone", v).apply()
+    var city: String
+        get() = sp.getString("city", "") ?: ""
+        set(v) = sp.edit().putString("city", v).apply()
+    /** Salted hash of the app PIN; empty when no lock is set. */
+    var pinHash: String
+        get() = sp.getString("pinHash", "") ?: ""
+        set(v) = sp.edit().putString("pinHash", v).apply()
+    var pinSalt: String
+        get() = sp.getString("pinSalt", "") ?: ""
+        set(v) = sp.edit().putString("pinSalt", v).apply()
+    var useBiometric: Boolean
+        get() = sp.getBoolean("bio", false)
+        set(v) = sp.edit().putBoolean("bio", v).apply()
+    var pinFails: Int
+        get() = sp.getInt("pinFails", 0)
+        set(v) = sp.edit().putInt("pinFails", v).apply()
+    var pinLockedUntil: Long
+        get() = sp.getLong("pinUntil", 0L)
+        set(v) = sp.edit().putLong("pinUntil", v).apply()
     var onboarded: Boolean
         get() = sp.getBoolean("onboarded", false)
         set(v) = sp.edit().putBoolean("onboarded", v).apply()

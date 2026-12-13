@@ -199,17 +199,18 @@ private fun materialTypography(): Typography {
 
 @Composable
 fun ArthaTheme(content: @Composable () -> Unit) {
-    // Mode 0 follows the clock; 1 to 4 pin Sky, Ocean, Dusk or Midnight. Changes fade over about a second.
-    val mode = Store.themeMode
+    // Theme 0 (Auto) follows the clock; 1 to 10 pin a theme in light or dark. Changes fade over about a second.
     var autoIdx by remember { mutableIntStateOf(Palettes.forHour()) }
     LaunchedEffect(Unit) { while (true) { delay(30_000); autoIdx = Palettes.forHour() } }
-    val target = Palettes.of(if (mode in 1..4) mode else autoIdx)
+    val systemDark = isSystemInDarkTheme()
+    val target = if (Store.themeId in 1..Themes.all.size) Themes.colors(Store.themeId, Themes.isDark(Store.colorMode, systemDark))
+    else Palettes.of(autoIdx)
     val reduce = LocalReduceMotion.current
     var from by remember { mutableStateOf(target) }
     var to by remember { mutableStateOf(target) }
     val progress = remember { Animatable(1f) }
     LaunchedEffect(target) {
-        if (target !== to) {
+        if (target != to) {
             from = Palettes.mix(from, to, progress.value)
             to = target
             progress.snapTo(0f)

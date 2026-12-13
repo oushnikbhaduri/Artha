@@ -136,4 +136,6 @@ object Ic {
     val Calculator = R.drawable.ic_calculator
     val Clock = R.drawable.ic_clock
     val ChevronUp = R.drawable.ic_chevron_up
+    val Sunrise = R.drawable.ic_sunrise
+    val Sunset = R.drawable.ic_sunset
 }

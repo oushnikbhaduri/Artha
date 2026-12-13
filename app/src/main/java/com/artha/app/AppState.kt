@@ -26,7 +26,8 @@ object Store {
     lateinit var db: Db
     var version by mutableIntStateOf(0)
     var requestTab by mutableIntStateOf(-1)
-    var themeMode by mutableIntStateOf(0)
+    var themeId by mutableIntStateOf(0)
+    var colorMode by mutableIntStateOf(0)
     /** Keys of list items that already played their entrance animation. */
     val entered = HashSet<String>()
     /** True while balances are shown on request (the eye). Hides itself again after a short while. */
@@ -36,7 +37,8 @@ object Store {
 
     fun init(ctx: Context) {
         db = Db.get(ctx)
-        themeMode = Prefs(ctx).palette
+        themeId = Prefs(ctx).themeId
+        colorMode = Prefs(ctx).colorMode
         CategoryStyle.refresh(db.categories())
     }
 
@@ -110,7 +112,7 @@ object Dates {
 
     fun greeting(): String {
         val h = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
-        return when { h < 12 -> "Good morning"; h < 17 -> "Good afternoon"; else -> "Good evening" }
+        return when { h in 5..11 -> "Good morning"; h in 12..16 -> "Good afternoon"; h in 17..20 -> "Good evening"; else -> "Good night" }
     }
 }
 

@@ -87,7 +87,7 @@ fun HomeScreen(onReview: () -> Unit, onReports: () -> Unit, onProfile: () -> Uni
         header = { p ->
             HomeHeader(
                 p, total, balLabel, hidden, { Store.revealed = !Store.revealed }, accounts,
-                { prefs.balanceAccount = it; Store.bump() }, name, totals.first, totals.second, onProfile
+                { prefs.balanceAccount = it; Store.bump() }, name, totals.first, totals.second, onProfile, pending
             )
         }
     ) {
@@ -227,7 +227,7 @@ private fun Typewriter(text: String, style: androidx.compose.ui.text.TextStyle, 
 @Composable
 private fun HomeHeader(
     p: Float, total: Long, label: String, hidden: Boolean, onToggle: () -> Unit, accounts: List<Account>,
-    onPick: (Long) -> Unit, name: String, income: Long, spent: Long, onProfile: () -> Unit
+    onPick: (Long) -> Unit, name: String, income: Long, spent: Long, onProfile: () -> Unit, pending: Int
 ) {
     val c = Artha.c
     val reduce = LocalReduceMotion.current
@@ -243,8 +243,19 @@ private fun HomeHeader(
             Spacer(Modifier.width(12.dp))
             Box(Modifier.weight(1f)) {
                 Column(Modifier.alpha(open)) {
-                    Text(Dates.greeting(), style = ArthaType.label, color = Color.White.copy(alpha = 0.72f))
+                    val hour = remember { java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }
+                    val sky = when (hour) { in 5..8 -> Ic.Sunrise; in 9..16 -> Ic.Sun; in 17..19 -> Ic.Sunset; else -> Ic.Moon }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(painterResource(sky), null, Modifier.size(15.dp), tint = c.gold500)
+                        Spacer(Modifier.width(6.dp))
+                        Text(Dates.greeting(), style = ArthaType.label, color = Color.White.copy(alpha = 0.8f))
+                    }
                     Typewriter(who, ArthaType.title, Color.White)
+                    Text(
+                        if (pending > 0) (if (pending == 1) "1 message waiting in Review" else "$pending messages waiting in Review")
+                        else remember { java.text.SimpleDateFormat("EEEE, d MMMM", java.util.Locale.ENGLISH).format(java.util.Date()) },
+                        style = ArthaType.overline, color = Color.White.copy(alpha = 0.62f), maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
                 }
                 Text(
                     "Hi, $who", Modifier.alpha(small).align(Alignment.CenterStart), style = ArthaType.title, color = Color.White,

@@ -436,3 +436,7 @@ The app has four palettes instead of one light and one dark theme. By default th
 | Night | 8 pm to 5 am | Midnight | #0E1A33 | moon gold #F2C14E |
 
 Income green and expense red stay the same in every palette. Midnight is the dark palette. Settings → Appearance can pin one. The launcher icon and logo keep their original colours.
+
+## Themes (0.10.0)
+
+Besides Auto, there are ten themes, each in light and dark: Maroon, Forest, Marigold, Indigo, Rose, Slate, Sandstone, Mint, Plum and Charcoal (true black in dark). A theme is a main colour and an accent; surfaces, text and lines are mixed from them in `Themes.kt`. Maroon keeps its hand-tuned values. Income green and expense red are the same everywhere. Appearance is in the left menu.

@@ -96,11 +96,6 @@ fun SettingsScreen(onClose: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
             item {
-                GroupCard("Appearance") {
-                    PalettePicker(Store.themeMode) { Store.themeMode = it; prefs.palette = it }
-                }
-            }
-            item {
                 GroupCard("Security") {
                     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {

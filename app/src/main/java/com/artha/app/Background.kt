@@ -75,10 +75,14 @@ class Prefs(ctx: Context) {
     var pinLockedUntil: Long
         get() = sp.getLong("pinUntil", 0L)
         set(v) = sp.edit().putLong("pinUntil", v).apply()
-    /** 0 follows the time of day; 1 to 4 pin Sky, Ocean, Dusk or Midnight. */
-    var palette: Int
-        get() = sp.getInt("palette", 0)
-        set(v) = sp.edit().putInt("palette", v).apply()
+    /** 0 follows the time of day (Auto); 1 to 10 pin one of the themes in [Themes]. */
+    var themeId: Int
+        get() = sp.getInt("themeId", 0)
+        set(v) = sp.edit().putInt("themeId", v).apply()
+    /** Light or dark for a pinned theme: 0 follows the phone, 1 light, 2 dark. */
+    var colorMode: Int
+        get() = sp.getInt("colorMode", 0)
+        set(v) = sp.edit().putInt("colorMode", v).apply()
     var onboarded: Boolean
         get() = sp.getBoolean("onboarded", false)
         set(v) = sp.edit().putBoolean("onboarded", v).apply()

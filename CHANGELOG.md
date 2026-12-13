@@ -6,6 +6,16 @@ All notable changes to Artha are recorded here. The format follows
 
 To publish a new version: change the number in `VERSION`, add a section below with the same number, and push.
 
+## [0.10.0] - 2026-12-13
+
+### Added
+- An Appearance page in the left menu. Choose Auto (Sky, Ocean, Dusk and Midnight through the day) or one of ten themes: Maroon, Forest, Marigold, Indigo, Rose, Slate, Sandstone, Mint, Plum and Charcoal. Every theme has a light and a dark version, set to follow the phone or fixed.
+- A new Home greeting with a sunrise, sun, sunset or moon icon, your name, and either the date or how many messages wait in Review.
+
+### Changed
+- Appearance moved from Settings to its own page. Maroon is now one of the themes instead of the default; Auto is the default.
+- "Good night" is used late in the evening and the small hours.
+
 ## [0.9.0] - 2026-12-13
 
 ### Added

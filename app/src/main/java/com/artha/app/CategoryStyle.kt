@@ -78,6 +78,28 @@ object CategoryStyle {
     fun chartColor(name: String?): Color = of(name).tone
 }
 
+/** Colourful illustrated icon for each symbol in [CategoryLook.symbols] (same order). Streamline, CC BY 4.0, see THIRD_PARTY_NOTICES.md. */
+object CategoryArt {
+    private val ids: List<Int> = listOf(
+        R.drawable.cat_01, R.drawable.cat_02, R.drawable.cat_03, R.drawable.cat_04, R.drawable.cat_05, R.drawable.cat_06,
+        R.drawable.cat_07, R.drawable.cat_08, R.drawable.cat_09, R.drawable.cat_10, R.drawable.cat_11, R.drawable.cat_12,
+        R.drawable.cat_13, R.drawable.cat_14, R.drawable.cat_15, R.drawable.cat_16, R.drawable.cat_17, R.drawable.cat_18,
+        R.drawable.cat_19, R.drawable.cat_20, R.drawable.cat_21, R.drawable.cat_22, R.drawable.cat_23, R.drawable.cat_24,
+        R.drawable.cat_25, R.drawable.cat_26, R.drawable.cat_27, R.drawable.cat_28, R.drawable.cat_29, R.drawable.cat_30,
+        R.drawable.cat_31, R.drawable.cat_32, R.drawable.cat_33, R.drawable.cat_34, R.drawable.cat_35, R.drawable.cat_36,
+        R.drawable.cat_37, R.drawable.cat_38, R.drawable.cat_39, R.drawable.cat_40, R.drawable.cat_41, R.drawable.cat_42,
+        R.drawable.cat_43, R.drawable.cat_44, R.drawable.cat_45, R.drawable.cat_46, R.drawable.cat_47, R.drawable.cat_48,
+        R.drawable.cat_49, R.drawable.cat_50, R.drawable.cat_51, R.drawable.cat_52, R.drawable.cat_53, R.drawable.cat_54,
+        R.drawable.cat_55, R.drawable.cat_56, R.drawable.cat_57, R.drawable.cat_58, R.drawable.cat_59, R.drawable.cat_60
+    )
+
+    /** The illustrated version of a line icon, or null if it has none (then the line icon is used). */
+    fun forSymbol(icon: Int): Int? {
+        val i = CategoryLook.symbols.indexOf(icon)
+        return if (i >= 0) ids.getOrNull(i) else null
+    }
+}
+
 /** What a person can pick from when styling a category. Append only: saved categories store positions in these lists. */
 object CategoryLook {
     val symbols: List<Int> = listOf(

@@ -26,8 +26,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -83,7 +81,7 @@ fun HomeScreen(onReview: () -> Unit, onReports: () -> Unit, onProfile: () -> Uni
     val hidden = prefs.balanceHidden && !Store.revealed
 
     ScreenFrame(
-        headerMax = 204.dp, headerMin = 64.dp,
+        headerMax = 176.dp, headerMin = 64.dp,
         header = { p ->
             HomeHeader(
                 p, total, balLabel, hidden, { Store.revealed = !Store.revealed }, accounts,
@@ -288,7 +286,7 @@ private fun HomeHeader(
                         )
                     }
                     .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(Radius.l))
-                    .padding(horizontal = 18.dp, vertical = 12.dp)
+                    .padding(horizontal = 18.dp, vertical = 14.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) {
@@ -297,12 +295,12 @@ private fun HomeHeader(
                             Text("Balance · $label", style = ArthaType.label, color = Color.White.copy(alpha = 0.78f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Icon(painterResource(Ic.ChevronDown), null, Modifier.size(16.dp), tint = Color.White.copy(alpha = 0.78f))
                         }
-                        DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                            DropdownMenuItem(text = { Text("All accounts", style = ArthaType.body) }, onClick = { menu = false; onPick(0L) })
-                            accounts.forEach { a ->
-                                DropdownMenuItem(text = { Text(a.name, style = ArthaType.body) }, onClick = { menu = false; onPick(a.id) })
-                            }
-                        }
+                        ArthaSelect(
+                            menu, "Show balance of",
+                            listOf(SelItem(0L, "All accounts")) + accounts.map { SelItem(it.id, it.name) },
+                            accounts.firstOrNull { it.name == label }?.id ?: 0L,
+                            onPick = { menu = false; onPick(it) }, onClose = { menu = false }
+                        )
                     }
                     Box(
                         Modifier.size(36.dp).pressable(onClick = onToggle).clip(CircleShape).background(Color.White.copy(alpha = 0.14f)),
@@ -315,25 +313,8 @@ private fun HomeHeader(
                     }
                 }
                 HideableMoney(total, hidden, ArthaType.amountL, Color.White, countUp = true)
-                Spacer(Modifier.height(8.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    FlowChip("In", income, hidden)
-                    FlowChip("Out", spent, hidden)
-                    Text("this month", style = ArthaType.overline, color = Color.White.copy(alpha = 0.6f))
-                }
             }
         }
-    }
-}
-
-@Composable
-private fun FlowChip(label: String, paise: Long, hidden: Boolean) {
-    Row(
-        Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.14f)).padding(horizontal = 10.dp, vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text("$label ", style = ArthaType.overline, color = Color.White.copy(alpha = 0.7f))
-        HideableMoney(paise, hidden, ArthaType.overline, Color.White)
     }
 }
 

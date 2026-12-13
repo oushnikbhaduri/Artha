@@ -239,7 +239,11 @@ private fun CategoryEditor(cat: Category, onClose: () -> Unit, onDelete: (Catego
                     Box(
                         Modifier.size(64.dp).clip(RoundedCornerShape(Radius.l)).background(if (c.dark) tone.copy(alpha = 0.18f) else tint),
                         contentAlignment = Alignment.Center
-                    ) { Icon(painterResource(icon), null, Modifier.size(32.dp), tint = if (c.dark) tint else tone) }
+                    ) {
+                        val art = CategoryArt.forSymbol(icon)
+                        if (art != null) androidx.compose.foundation.Image(painterResource(art), null, Modifier.size(44.dp))
+                        else Icon(painterResource(icon), null, Modifier.size(32.dp), tint = if (c.dark) tint else tone)
+                    }
                     Spacer(Modifier.width(16.dp))
                     Column(Modifier.weight(1f)) {
                         Text(name.ifBlank { "Category name" }, style = ArthaType.title, color = if (name.isBlank()) c.ink400 else c.ink900, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -283,7 +287,11 @@ private fun CategoryEditor(cat: Category, onClose: () -> Unit, onDelete: (Catego
                                     .border(1.dp, if (sel) tone else c.line, RoundedCornerShape(Radius.m))
                                     .pressable(onClick = { sym = if (sel) 0 else i + 1 }),
                                 contentAlignment = Alignment.Center
-                            ) { Icon(painterResource(ic), null, Modifier.size(24.dp), tint = if (sel) tone else c.ink600) }
+                            ) {
+                                val art = CategoryArt.forSymbol(ic)
+                                if (art != null) androidx.compose.foundation.Image(painterResource(art), null, Modifier.size(32.dp))
+                                else Icon(painterResource(ic), null, Modifier.size(24.dp), tint = if (sel) tone else c.ink600)
+                            }
                         }
                     }
                 }

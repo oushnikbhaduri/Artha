@@ -15,7 +15,20 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.res.painterResource
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -72,12 +85,9 @@ fun UpdateHost() {
                         info.notes.forEach { Text(it, style = ArthaType.label, color = c.ink900) }
                     }
                 }
-                if (UpdateState.progress >= 0f) {
+                if (busy) {
                     Spacer(Modifier.height(4.dp))
-                    ProgressLine(UpdateState.progress, fill = c.gold500, height = 8.dp)
-                    Text("Downloading… ${(UpdateState.progress * 100).toInt()}%", style = ArthaType.label, color = c.ink400)
-                } else if (UpdateState.installing) {
-                    Text("Installing. Artha will reopen by itself.", style = ArthaType.label, color = c.ink400)
+                    UpdateSteps(downloading = !UpdateState.installing, percent = UpdateState.progress)
                 }
                 UpdateState.error?.let { Text(it, style = ArthaType.label, color = c.over) }
             }
@@ -89,4 +99,35 @@ fun UpdateHost() {
             if (!forced && !busy) ArthaButton("Later", { later = info.version }, style = BtnStyle.Text)
         }
     )
+}
+
+/** Download, install, restart: a bar and a short list that ticks off as the update moves along. */
+@Composable
+private fun UpdateSteps(downloading: Boolean, percent: Float) {
+    val c = Artha.c
+    if (downloading) ProgressLine(percent.coerceAtLeast(0f), fill = c.gold500, height = 8.dp)
+    else LinearProgressIndicator(Modifier.fillMaxWidth().height(8.dp), color = c.gold500, trackColor = c.line)
+    Spacer(Modifier.height(6.dp))
+    val steps = listOf(
+        "Download" + if (downloading) " · ${(percent * 100).toInt()}%" else "",
+        "Install",
+        "Restart Artha"
+    )
+    val current = if (downloading) 0 else 1
+    steps.forEachIndexed { i, label ->
+        Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(20.dp), contentAlignment = Alignment.Center) {
+                when {
+                    i < current -> Icon(painterResource(Ic.Check), null, Modifier.size(18.dp), tint = c.income)
+                    i == current -> CircularProgressIndicator(Modifier.size(16.dp), color = c.gold500, strokeWidth = 2.dp)
+                    else -> Box(Modifier.size(8.dp).background(c.line, CircleShape))
+                }
+            }
+            Spacer(Modifier.width(10.dp))
+            Text(label, style = if (i == current) ArthaType.bodyStrong else ArthaType.body, color = if (i > current) c.ink400 else c.ink900)
+        }
+    }
+    if (!downloading) {
+        Text("If Android asks you to confirm, tap Update. Artha reopens by itself afterwards.", style = ArthaType.label, color = c.ink400)
+    }
 }

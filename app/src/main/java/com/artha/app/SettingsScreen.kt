@@ -7,7 +7,6 @@
 package com.artha.app
 
 import android.Manifest
-import android.app.TimePickerDialog
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
@@ -187,9 +186,14 @@ fun SettingsScreen(onClose: () -> Unit) {
                     }
                     Divider()
                     InfoRow("Review time", "%02d:%02d".format(prefs.hour, prefs.minute), onClick = {
-                        TimePickerDialog(ctx, { _, h, m ->
-                            prefs.hour = h; prefs.minute = m; Reminder.schedule(ctx); Store.bump()
-                        }, prefs.hour, prefs.minute, false).show()
+                        val start = java.util.Calendar.getInstance().apply {
+                            set(java.util.Calendar.HOUR_OF_DAY, prefs.hour); set(java.util.Calendar.MINUTE, prefs.minute)
+                        }.timeInMillis
+                        pickTime(ctx, start) { ms ->
+                            val t = java.util.Calendar.getInstance().apply { timeInMillis = ms }
+                            prefs.hour = t.get(java.util.Calendar.HOUR_OF_DAY); prefs.minute = t.get(java.util.Calendar.MINUTE)
+                            Reminder.schedule(ctx); Store.bump()
+                        }
                     })
                     Divider()
                     Column(Modifier.padding(top = 12.dp)) {
@@ -214,6 +218,8 @@ fun SettingsScreen(onClose: () -> Unit) {
             item {
                 GroupCard("About") {
                     InfoRow("Version", Updater.installedVersion(ctx), onClick = {}, trailing = Ic.Info)
+                    Divider()
+                    InfoRow("Category icons", "Streamline, CC BY 4.0", onClick = {}, trailing = Ic.Info)
                     Divider()
                     InfoRow(
                         "Check for update", if (UpdateState.checking) "Checking…" else "",

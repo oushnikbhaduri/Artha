@@ -306,7 +306,9 @@ fun CategoryTile(name: String?, modifier: Modifier = Modifier, size: Dp = 44.dp)
         modifier.size(size).clip(RoundedCornerShape(Radius.m)).background(if (dark) st.tone.copy(alpha = 0.18f) else st.tint),
         contentAlignment = Alignment.Center
     ) {
-        Icon(painterResource(st.icon), null, Modifier.size(size * 0.5f), tint = if (dark) st.tint else st.tone)
+        val art = CategoryArt.forSymbol(st.icon)
+        if (art != null) androidx.compose.foundation.Image(painterResource(art), null, Modifier.size(size * 0.62f))
+        else Icon(painterResource(st.icon), null, Modifier.size(size * 0.5f), tint = if (dark) st.tint else st.tone)
     }
 }
 
@@ -387,11 +389,10 @@ fun PickerRow(label: String, value: String, options: List<Pair<Long, String>>, o
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         InfoRow(label, value, onClick = { open = true }, trailing = Ic.ChevronDown)
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            options.forEach { (id, name) ->
-                DropdownMenuItem(text = { Text(name, style = ArthaType.body) }, onClick = { open = false; onPick(id) })
-            }
-        }
+        ArthaSelect(
+            open, label, options.map { SelItem(it.first, it.second) }, options.firstOrNull { it.second == value }?.first,
+            onPick = { open = false; onPick(it) }, onClose = { open = false }
+        )
     }
 }
 
@@ -458,7 +459,7 @@ fun HideableMoney(
         targetState = hidden, modifier = modifier, label = "mask",
         transitionSpec = { fadeIn(tween(Motion.M)) togetherWith fadeOut(tween(Motion.S)) }
     ) { h ->
-        if (h) Text("₹ ••••••", style = style, color = color, maxLines = 1)
+        if (h) Text("₹ ••••", style = style, color = color, maxLines = 1)
         else MoneyText(paise, style, color, countUp = countUp)
     }
 }

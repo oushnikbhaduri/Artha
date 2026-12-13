@@ -6,6 +6,17 @@ All notable changes to Artha are recorded here. The format follows
 
 To publish a new version: change the number in `VERSION`, add a section below with the same number, and push.
 
+## [0.11.0] - 2026-12-13
+
+### Added
+- Colourful illustrated icons for every category, so each one has its own colours on its tile (category colours still choose the tile).
+- Artha's own date, time and dropdown pickers, in your theme: a month calendar, a clock, and a rounded list with a tick on the chosen row. They replace the plain Android dialogs everywhere.
+- The update pop-up now shows steps (Download, Install, Restart) with a moving bar while installing, and tells you what to do if Android asks for confirmation.
+
+### Changed
+- The Home top section is lighter: only the balance sits in the card, with a shorter hidden amount. Income and spent stay in the This month card below.
+- The Spending pace card now says "this month / last month" (or week or year) instead of "this period / last period".
+
 ## [0.10.0] - 2026-12-13
 
 ### Added

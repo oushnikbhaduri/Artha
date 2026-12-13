@@ -16,12 +16,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -96,20 +95,13 @@ fun EditorScreen(rec: Rec, onClose: () -> Unit) {
                 if (type != TRANSFER) {
                     Box {
                         InfoRow("Category", typeCats.firstOrNull { it.id == catId }?.name ?: "Choose", onClick = { catMenu = true }, trailing = Ic.ChevronDown)
-                        DropdownMenu(expanded = catMenu, onDismissRequest = { catMenu = false }) {
-                            DropdownMenuItem(
-                                text = { Text("New category", style = ArthaType.bodyStrong, color = c.accent) },
-                                leadingIcon = { androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(Ic.Plus), null, tint = c.accent) },
-                                onClick = { catMenu = false; newCat = true }
-                            )
-                            typeCats.forEach { cat ->
-                                DropdownMenuItem(
-                                    text = { Text(cat.name, style = ArthaType.body) },
-                                    leadingIcon = { CategoryTile(cat.name, size = 32.dp) },
-                                    onClick = { catMenu = false; catId = cat.id }
-                                )
-                            }
-                        }
+                        ArthaSelect(
+                            catMenu, "Category",
+                            listOf(SelItem(-1L, "New category", { androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(Ic.Plus), null, Modifier.size(32.dp), tint = c.accent) }, accent = true)) +
+                                typeCats.map { cat -> SelItem(cat.id, cat.name, { CategoryTile(cat.name, size = 36.dp) }) },
+                            catId,
+                            onPick = { catMenu = false; if (it == -1L) newCat = true else catId = it }, onClose = { catMenu = false }
+                        )
                     }
                     Divider()
                 }

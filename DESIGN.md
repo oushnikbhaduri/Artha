@@ -440,3 +440,7 @@ Income green and expense red stay the same in every palette. Midnight is the dar
 ## Themes (0.10.0)
 
 Besides Auto, there are ten themes, each in light and dark: Maroon, Forest, Marigold, Indigo, Rose, Slate, Sandstone, Mint, Plum and Charcoal (true black in dark). A theme is a main colour and an accent; surfaces, text and lines are mixed from them in `Themes.kt`. Maroon keeps its hand-tuned values. Income green and expense red are the same everywhere. Appearance is in the left menu.
+
+## Pickers and category icons (0.11.0)
+
+Dates, times and option lists use Artha's own dialogs (`Pickers.kt`) so they follow the theme. Category icons are colourful illustrations (`CategoryArt`, from the Streamline sets, CC BY 4.0, credited in `THIRD_PARTY_NOTICES.md`); the tile behind them still uses the category colour.

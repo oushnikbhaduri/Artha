@@ -242,13 +242,14 @@ fun AnalysisScreen() {
                     Spacer(Modifier.height(6.dp))
                     val cur = pace.first
                     val prev = pace.second
+                    val unit = listOf("week", "month", "year")[mode]
                     val delta = cur[liveUntil] - prev[liveUntil.coerceAtMost(prev.size - 1)]
                     Text(
                         when {
                             cur.last() == 0L && prev.last() == 0L -> "Nothing to compare yet."
-                            delta > 0 -> "${Money.fmt(delta)} more than the last period at this point."
-                            delta < 0 -> "${Money.fmt(-delta)} less than the last period at this point. Nicely done."
-                            else -> "Right in step with the last period."
+                            delta > 0 -> "${Money.fmt(delta)} more than last $unit at this point."
+                            delta < 0 -> "${Money.fmt(-delta)} less than last $unit at this point. Nicely done."
+                            else -> "Right in step with last $unit."
                         },
                         style = ArthaType.body, color = c.ink600
                     )
@@ -256,8 +257,8 @@ fun AnalysisScreen() {
                     PaceChart(cur, prev, liveUntil)
                     Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                        LegendDot(c.gold500, "This period")
-                        LegendDot(c.ink400.copy(alpha = 0.6f), "Last period")
+                        LegendDot(c.gold500, "This $unit")
+                        LegendDot(c.ink400.copy(alpha = 0.6f), "Last $unit")
                     }
                 }
             }

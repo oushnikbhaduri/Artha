@@ -197,6 +197,7 @@ fun ArthaApp() {
                 }
             }
             if (onboarded && !AppLock.locked) UpdateHost()
+            PickerHost()
             SnackbarHost(
                 snack, Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 96.dp)
             ) { data ->

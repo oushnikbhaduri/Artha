@@ -6,7 +6,6 @@
  */
 package com.artha.app
 
-import android.app.DatePickerDialog
 import android.content.Context
 import android.view.HapticFeedbackConstants
 import android.view.View
@@ -118,20 +117,3 @@ object Dates {
 
 fun toast(ctx: Context, msg: String) = Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show()
 
-fun pickTime(ctx: Context, cur: Long, onDone: (Long) -> Unit) {
-    val c = Calendar.getInstance().apply { timeInMillis = cur }
-    android.app.TimePickerDialog(
-        ctx,
-        { _, h, m -> c.set(Calendar.HOUR_OF_DAY, h); c.set(Calendar.MINUTE, m); c.set(Calendar.SECOND, 0); onDone(c.timeInMillis) },
-        c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), false
-    ).show()
-}
-
-fun pickDate(ctx: Context, cur: Long, onDone: (Long) -> Unit) {
-    val c = Calendar.getInstance().apply { timeInMillis = cur }
-    DatePickerDialog(
-        ctx,
-        { _, y, m, d -> c.set(y, m, d); onDone(c.timeInMillis) },
-        c.get(Calendar.YEAR), c.get(Calendar.MONTH), c.get(Calendar.DAY_OF_MONTH)
-    ).show()
-}

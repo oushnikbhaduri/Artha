@@ -46,8 +46,6 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -285,11 +283,10 @@ private fun ReviewCard(
                 Spacer(Modifier.width(6.dp))
                 Icon(painterResource(Ic.ChevronDown), null, Modifier.size(18.dp), tint = c.ink400)
             }
-            DropdownMenu(expanded = accMenu, onDismissRequest = { accMenu = false }) {
-                accounts.forEach { a ->
-                    DropdownMenuItem(text = { Text(a.name, style = ArthaType.body) }, onClick = { accMenu = false; d.accId = a.id })
-                }
-            }
+            ArthaSelect(
+                accMenu, "Account", accounts.map { SelItem(it.id, it.name) }, d.accId.takeIf { it != 0L },
+                onPick = { accMenu = false; d.accId = it }, onClose = { accMenu = false }
+            )
         }
 
         if (d.expanded) ReviewEditor(p, d, cats)
@@ -345,20 +342,13 @@ private fun ReviewEditor(p: Pending, d: Draft, cats: List<Category>) {
         Divider()
         Box {
             InfoRow("Category", typeCats.firstOrNull { it.id == d.catId }?.name ?: "Choose", onClick = { catMenu = true }, trailing = Ic.ChevronDown)
-            DropdownMenu(expanded = catMenu, onDismissRequest = { catMenu = false }) {
-                DropdownMenuItem(
-                    text = { Text("New category", style = ArthaType.bodyStrong, color = c.accent) },
-                    leadingIcon = { Icon(painterResource(Ic.Plus), null, tint = c.accent) },
-                    onClick = { catMenu = false; newCat = true }
-                )
-                typeCats.forEach { cat ->
-                    DropdownMenuItem(
-                        text = { Text(cat.name, style = ArthaType.body) },
-                        leadingIcon = { CategoryTile(cat.name, size = 32.dp) },
-                        onClick = { catMenu = false; d.catId = cat.id }
-                    )
-                }
-            }
+            ArthaSelect(
+                catMenu, "Category",
+                listOf(SelItem(-1L, "New category", { Icon(painterResource(Ic.Plus), null, Modifier.size(32.dp), tint = c.accent) }, accent = true)) +
+                    typeCats.map { cat -> SelItem(cat.id, cat.name, { CategoryTile(cat.name, size = 36.dp) }) },
+                d.catId,
+                onPick = { catMenu = false; if (it == -1L) newCat = true else d.catId = it }, onClose = { catMenu = false }
+            )
         }
         Divider()
         InfoRow("Date", Dates.day(d.time), onClick = { pickDate(ctx, d.time) { d.time = it } })

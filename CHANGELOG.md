@@ -6,6 +6,18 @@ All notable changes to Artha are recorded here. The format follows
 
 To publish a new version: change the number in `VERSION`, add a section below with the same number, and push.
 
+## [0.12.0] - 2026-12-13
+
+### Added
+- Analysis has new cards, all worked out on your phone:
+  - Worth knowing: a few plain sentences about the period, such as which category rose and which weekday you spend most on.
+  - Where it is heading: your spending projected to the end of the week, month or year, against last time and your budgets.
+  - Savings rate for the last 6 periods, and balance over time (all accounts or one).
+  - Categories against last month, and one category's spending over the last 6 periods.
+  - When in the day you spend, a day-by-day heat map, your biggest expenses, and spending by account.
+  - Payments that repeat every month, with the next likely date and a monthly total.
+  - Daily rhythm: average spend a day and days without spending.
+
 ## [0.11.0] - 2026-12-13
 
 ### Added

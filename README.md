@@ -51,7 +51,7 @@ Tests: `gradle :app:testDebugUnitTest`.
 - `Background.kt` SMS receiver, reminder, boot receiver, inbox scan, settings storage
 - `Db.kt` local SQLite database; `Suggest.kt` category learning; `MbakCodec.kt` backup import and export
 - `Theme.kt`, `Components.kt`, `Frame.kt`, `Motion` helpers: the design system ([DESIGN.md](DESIGN.md))
-- `HomeScreen.kt`, `ReviewScreen.kt`, `AnalysisScreen.kt`, `TransactionsScreen.kt`, `Drawer.kt` (left menu), `Accounts.kt`, `Categories.kt`, `Profile.kt`, `Lock.kt` (PIN and fingerprint), `EditorScreen.kt`, `SettingsScreen.kt`, `Onboarding.kt`, `Calculator.kt`, `Appearance.kt`, `Themes.kt`, `Pickers.kt`, `Skeleton.kt`: screens and small widgets
+- `HomeScreen.kt`, `ReviewScreen.kt`, `AnalysisScreen.kt`, `TransactionsScreen.kt`, `Drawer.kt` (left menu), `Accounts.kt`, `Categories.kt`, `Profile.kt`, `Lock.kt` (PIN and fingerprint), `EditorScreen.kt`, `SettingsScreen.kt`, `Onboarding.kt`, `Calculator.kt`, `Appearance.kt`, `Themes.kt`, `Pickers.kt`, `Insights.kt`, `InsightCards.kt`, `Skeleton.kt`: screens and small widgets
 - `Updater.kt`, `UpdateUi.kt`: in-app updates
 
 ## Limits

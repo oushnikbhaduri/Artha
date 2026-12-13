@@ -146,6 +146,51 @@ fun AnalysisScreen() {
     val budgets = remember(v) { Store.db.budgets() }
     val monthSpend = remember(v) { Store.db.categoryTotals(Dates.monthStart(0), Dates.monthStart(1), EXPENSE).toMap() }
 
+    // Extra insights, all worked out on the phone from the same records.
+    val unit = listOf("week", "month", "year")[mode]
+    val cur = remember(v, mode, off) { Store.db.records(from, to) }
+    val prevRecs = remember(v, mode, off) { val (a, b) = bounds(mode, off - 1); Store.db.records(a, b) }
+    val allRecs = remember(v) { Store.db.allRecords() }
+    val accts = remember(v) { Store.db.accounts() }
+    val names = remember(v) { cats.mapValues { it.value.name } }
+    val recurring = remember(v) { Insights.recurring(allRecs, System.currentTimeMillis()) }
+    val hourOf: (Long) -> Int = { t -> Calendar.getInstance().apply { timeInMillis = t }.get(Calendar.HOUR_OF_DAY) }
+    val weekdayOf: (Long) -> Int = { t -> (Calendar.getInstance().apply { timeInMillis = t }.get(Calendar.DAY_OF_WEEK) + 5) % 7 }
+    val headlines = remember(v, mode, off) {
+        Insights.headlines(cur, prevRecs, names, unit, recurring.size, totals.first, totals.second, weekdayOf)
+    }
+    val movers = remember(v, mode, off) { Insights.movers(cur, prevRecs).filter { it.now > 0 }.take(5) }
+    val timeOfDay = remember(v, mode, off) { Insights.timeOfDay(cur, hourOf) }
+    val biggest = remember(v, mode, off) { Insights.biggest(cur, 5) }
+    val nowMs = remember(v, mode, off) { System.currentTimeMillis() }
+    val dayCount = Math.round((to - from) / Insights.DAY.toDouble()).toInt().coerceAtLeast(1)
+    val daily = remember(v, mode, off) { Insights.dailySpend(cur, from, dayCount) }
+    val elapsedDays = if (off == 0) (((nowMs - from) / Insights.DAY) + 1).toInt().coerceIn(1, dayCount) else dayCount
+    val noSpendDays = (0 until elapsedDays).count { daily[it] == 0L }
+    val kept = remember(v, mode, off) { series.map { (_, inc, out) -> if (inc > 0) ((inc - out) * 100 / inc).toInt() else 0 } }
+    var balAcc by remember { mutableLongStateOf(0L) }
+    val balValues = remember(v, mode, off, balAcc) {
+        (-5..0).map { k -> Insights.balanceAt(accts, allRecs, balAcc, bounds(mode, off + k).second) }
+    }
+    var trendCat by remember { mutableLongStateOf(0L) }
+    val trendCats = remember(v, mode, off) { byCat.take(8).map { (id, _) -> id to (cats[id]?.name ?: "Other") } }
+    val trendSel = if (trendCats.any { it.first == trendCat }) trendCat else trendCats.firstOrNull()?.first ?: 0L
+    val trendValues = remember(v, mode, off, trendSel) {
+        (-5..0).map { k ->
+            val (a, b) = bounds(mode, off + k)
+            Store.db.categoryTotals(a, b, EXPENSE).firstOrNull { it.first == trendSel }?.second ?: 0L
+        }
+    }
+    val splitRows = remember(v, mode, off) {
+        accts.map { a ->
+            Triple(
+                a.name,
+                cur.filter { it.type == INCOME && it.accountId == a.id }.sumOf { it.amount },
+                cur.filter { it.type == EXPENSE && it.accountId == a.id }.sumOf { it.amount }
+            )
+        }.filter { it.second > 0 || it.third > 0 }
+    }
+
     ScreenFrame(
         headerMax = 124.dp,
         header = {
@@ -170,6 +215,7 @@ fun AnalysisScreen() {
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             item { Segmented(listOf("Week", "Month", "Year"), mode, { mode = it; off = 0 }) }
+            if (headlines.isNotEmpty()) item(key = "headlines") { HeadlinesCard(headlines, Modifier.entrance("an-head-$mode", 0)) }
             item {
                 ArthaCard(Modifier.fillMaxWidth().entrance("an-sum-$mode", 0), padding = 20.dp) {
                     SectionLabel("At a glance")
@@ -200,6 +246,15 @@ fun AnalysisScreen() {
                         }
                     }
                 }
+            }
+            if (off == 0 && spent > 0) item(key = "forecast") {
+                val earlyCut = if (mode == 0) Insights.DAY else 2 * Insights.DAY
+                ForecastCard(
+                    spent, Insights.projected(spent, from, to, nowMs),
+                    prevRecs.filter { it.type == EXPENSE }.sumOf { it.amount }, unit,
+                    SimpleDateFormat("d MMM", Locale.ENGLISH).format(Date(to - 1)), nowMs - from < earlyCut,
+                    if (mode == 1) budgets.values.sum() else 0L, Modifier.entrance("an-fc-$mode", 1)
+                )
             }
             item {
                 ArthaCard(Modifier.fillMaxWidth().entrance("an-donut-$mode", 1), padding = 20.dp) {
@@ -268,6 +323,25 @@ fun AnalysisScreen() {
                     Spacer(Modifier.height(16.dp))
                     WeekdayBars(weekdays)
                 }
+            }
+            item(key = "savings") { SavingsCard(series.map { it.first }, kept, Modifier.entrance("an-sav-$mode", 5)) }
+            item(key = "balance") {
+                BalanceCard(series.map { it.first }, balValues, accts, balAcc, { balAcc = it }, Modifier.entrance("an-bal-$mode", 5))
+            }
+            if (movers.isNotEmpty()) item(key = "movers") { MoversCard(movers, names, unit, Modifier.entrance("an-mov-$mode", 5)) }
+            if (trendCats.isNotEmpty()) item(key = "trend") {
+                CategoryTrendCard(trendCats, trendSel, { trendCat = it }, series.map { it.first }, trendValues, Modifier.entrance("an-trend-$mode", 5))
+            }
+            if (spent > 0) item(key = "tod") { TimeOfDayCard(timeOfDay, Modifier.entrance("an-tod-$mode", 5)) }
+            if (mode != 2 && spent > 0) item(key = "heat") {
+                val startDow = if (mode == 0) 0 else (Calendar.getInstance().apply { timeInMillis = from }.get(Calendar.DAY_OF_WEEK) + 5) % 7
+                HeatmapCard(daily, startDow, if (off == 0) ((nowMs - from) / Insights.DAY).toInt() else -1, Modifier.entrance("an-heat-$mode", 5))
+            }
+            if (biggest.isNotEmpty()) item(key = "biggest") { BiggestCard(biggest, names, Modifier.entrance("an-big-$mode", 5)) }
+            if (splitRows.size >= 2) item(key = "split") { AccountSplitCard(splitRows, Modifier.entrance("an-split-$mode", 5)) }
+            if (recurring.isNotEmpty()) item(key = "recurring") { RecurringCard(recurring, Modifier.entrance("an-rec-$mode", 5)) }
+            if (spent > 0) item(key = "rhythm") {
+                RhythmCard(spent / elapsedDays, noSpendDays, elapsedDays, unit, Modifier.entrance("an-rhythm-$mode", 5))
             }
             if (bySource.isNotEmpty()) {
                 item {

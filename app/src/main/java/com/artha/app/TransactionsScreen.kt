@@ -195,11 +195,10 @@ fun TransactionsScreen(onEdit: (Rec) -> Unit) {
             }
             groups.forEachIndexed { gi, day ->
                 item(key = "h${Dates.dayKey(day.first().time)}") {
-                    val net = day.sumOf { if (it.type == INCOME) it.amount else if (it.type == EXPENSE) -it.amount else 0L }
-                    Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(Dates.dayShort(day.first().time), style = ArthaType.bodyStrong, color = c.ink900, modifier = Modifier.weight(1f))
-                        MoneyText(net, ArthaType.body, c.ink600, sign = if (net > 0) "+" else "")
-                    }
+                    Text(
+                        Dates.dayShort(day.first().time), style = ArthaType.bodyStrong, color = c.ink900,
+                        modifier = Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 4.dp)
+                    )
                 }
                 items(day, key = { "t${it.id}" }) { r ->
                     val state = rememberSwipeToDismissBoxState(

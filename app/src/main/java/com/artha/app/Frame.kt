@@ -41,6 +41,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.State
+import androidx.compose.runtime.currentCompositeKeyHash
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -94,10 +95,16 @@ fun HeaderBand(modifier: Modifier = Modifier, content: @Composable BoxScope.() -
 fun ScreenFrame(
     headerMax: Dp, headerMin: Dp = headerMax,
     header: @Composable BoxScope.(progress: Float) -> Unit,
+    skeleton: Boolean = true,
     content: @Composable () -> Unit
 ) {
     val c = Artha.c
     val density = LocalDensity.current
+    // The first time a screen opens in a session, show placeholders for a moment before the real content.
+    val screenKey = "skeleton-" + currentCompositeKeyHash
+    val showSkeleton = skeleton && remember { Store.entered.add(screenKey) }
+    var loading by remember { mutableStateOf(showSkeleton) }
+    if (showSkeleton) androidx.compose.runtime.LaunchedEffect(Unit) { kotlinx.coroutines.delay(320); loading = false }
     val statusTop = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val maxPx = with(density) { headerMax.toPx() }
     val minPx = with(density) { headerMin.toPx() }
@@ -133,15 +140,19 @@ fun ScreenFrame(
         Box(
             Modifier.fillMaxSize().padding(top = hDp + statusTop)
                 .elev(2, panelShape).clip(panelShape).background(c.bg)
-        ) { content() }
+            ) {
+            androidx.compose.animation.Crossfade(loading, animationSpec = androidx.compose.animation.core.tween(Motion.S), label = "skeleton") { l ->
+                if (l) ScreenSkeleton() else content()
+            }
+        }
     }
 }
 
 /** A secondary screen: compact header with a back arrow and a title. */
 @Composable
-fun SubScreen(title: String, onBack: (() -> Unit)?, content: @Composable () -> Unit) {
+fun SubScreen(title: String, onBack: (() -> Unit)?, skeleton: Boolean = true, content: @Composable () -> Unit) {
     ScreenFrame(
-        headerMax = 72.dp,
+        headerMax = 72.dp, skeleton = skeleton,
         header = {
             Row(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (onBack != null) {

@@ -423,3 +423,16 @@ Three calm screens with one illustration-free headline each (big type on the gre
 5. Activity, Add / Edit sheet with shared transitions.
 6. Reports with animated charts.
 7. Settings, first-run, reduced-motion pass, accessibility pass.
+
+## Time-of-day palettes (0.9.0)
+
+The app has four palettes instead of one light and one dark theme. By default they follow the clock and cross-fade over about a second.
+
+| Period | Hours | Name | Header | Accent |
+|---|---|---|---|---|
+| Morning | 5 am to 11 am | Sky | #2672B5 | sun yellow #FFC145 |
+| Afternoon | 11 am to 4 pm | Ocean | #0E7C86 | coral #FF7A59 |
+| Evening | 4 pm to 8 pm | Dusk | #5B3FA0 | rose #FF8FA3 |
+| Night | 8 pm to 5 am | Midnight | #0E1A33 | moon gold #F2C14E |
+
+Income green and expense red stay the same in every palette. Midnight is the dark palette. Settings → Appearance can pin one. The launcher icon and logo keep their original colours.

@@ -6,6 +6,27 @@ All notable changes to Artha are recorded here. The format follows
 
 To publish a new version: change the number in `VERSION`, add a section below with the same number, and push.
 
+## [0.9.0] - 2026-12-13
+
+### Added
+- Four colour palettes that follow the time of day and fade into each other: Sky (morning), Ocean (afternoon), Dusk (evening) and Midnight (night). Pick Auto or pin one in Settings → Appearance.
+- A small calculator in the add and edit screen, so a cost can be added up and used as the amount.
+- Time of day can be set on a transaction, next to the date.
+- Review is now a scrolling list of cards. Open a card to edit it, then approve with the button.
+- Scan inbox sits next to Recent on Home, and you choose how many days to look back.
+- Loading placeholders (shimmering shapes) the first time each screen opens.
+
+### Changed
+- Expenses are shown in red.
+- Rows no longer repeat the rupee sign, and always show the account under the category. The daily totals beside date headings are gone.
+- The category in the add and edit screen is a dropdown, and it can create a new category.
+- Review no longer picks an account for you. The account must be chosen before a transaction is approved, unless the last digits in the SMS match one of your accounts.
+- The Home balance panel is lighter, with a smaller amount and small In and Out chips, and there is space below it.
+- Appearance now chooses a palette instead of System, Light or Dark.
+
+### Removed
+- The "SMS goes to" setting and "Scan inbox" from Settings.
+
 ## [0.8.0] - 2026-12-12
 
 ### Added

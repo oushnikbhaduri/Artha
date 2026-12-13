@@ -97,7 +97,7 @@ fun SettingsScreen(onClose: () -> Unit) {
         ) {
             item {
                 GroupCard("Appearance") {
-                    Segmented(listOf("System", "Light", "Dark"), Store.themeMode, { Store.themeMode = it; prefs.theme = it })
+                    PalettePicker(Store.themeMode) { Store.themeMode = it; prefs.palette = it }
                 }
             }
             item {
@@ -197,24 +197,12 @@ fun SettingsScreen(onClose: () -> Unit) {
                         }, prefs.hour, prefs.minute, false).show()
                     })
                     Divider()
-                    PickerRow(
-                        "SMS goes to", accounts.firstOrNull { it.id == prefs.defaultAccount }?.name ?: "First account",
-                        accounts.map { it.id to it.name }, { prefs.defaultAccount = it; Store.bump() }
-                    )
                     Column(Modifier.padding(top = 12.dp)) {
                         ArthaField(
                             senders, { senders = it; prefs.senders = it }, "Only these senders (optional)",
                             supporting = "Comma-separated, e.g. BANDHN, HDFCBK. Empty means every bank SMS."
                         )
                     }
-                    Divider(Modifier.padding(top = 4.dp))
-                    InfoRow("Scan inbox", "Last 30 days", onClick = {
-                        if (!smsOk) toast(ctx, "Allow SMS access first")
-                        else scope.launch(Dispatchers.IO) {
-                            val n = SmsIngest.scan(ctx, 30)
-                            withContext(Dispatchers.Main) { toast(ctx, "Found $n new transactions"); Store.bump() }
-                        }
-                    })
                 }
             }
             item {

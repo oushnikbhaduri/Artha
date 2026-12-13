@@ -133,4 +133,7 @@ object Ic {
     val Sun = R.drawable.ic_sun
     val Moon = R.drawable.ic_moon
     val Salad = R.drawable.ic_salad
+    val Calculator = R.drawable.ic_calculator
+    val Clock = R.drawable.ic_clock
+    val ChevronUp = R.drawable.ic_chevron_up
 }

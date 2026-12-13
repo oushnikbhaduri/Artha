@@ -1,7 +1,7 @@
 /*
  * Artha - ReviewScreen.kt
  *
- * Review tab: swipeable card stack for approving queued bank SMS, bulk approval and the completion celebration.
+ * Review tab: a scrolling list of cards for approving queued bank SMS, bulk approval and the completion celebration.
  * SPDX-License-Identifier: MIT
  */
 package com.artha.app
@@ -42,7 +42,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -82,14 +87,15 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** Everything the person can change on one queued SMS before approving it. */
-class Draft(p: Pending, cats: List<Category>, accounts: List<Account>, defaultAcc: Long) {
+class Draft(p: Pending, cats: List<Category>, accounts: List<Account>) {
     var type by mutableIntStateOf(if (p.debit) EXPENSE else INCOME)
     var amount by mutableStateOf(Money.plain(p.amount))
     var note by mutableStateOf(Suggest.noteFromPayee(p.payee))
     var catId by mutableLongStateOf(Suggest.category(Store.db, p.payee, p.body, if (p.debit) EXPENSE else INCOME, cats))
-    var accId by mutableLongStateOf(Suggest.account(p, accounts, defaultAcc))
+    var accId by mutableLongStateOf(Suggest.account(p, accounts))
     var time by mutableLongStateOf(p.received)
     var showSms by mutableStateOf(false)
+    var expanded by mutableStateOf(false)
 }
 
 @Composable
@@ -101,15 +107,16 @@ fun ReviewScreen(onHome: () -> Unit) {
     val accounts = remember(v) { Store.db.accounts() }
     val cats = remember(v) { Store.db.categories() }
     val rules = remember(v) { Store.db.rules() }
-    val defaultAcc = remember { Prefs(ctx).defaultAccount }
-    var rot by remember { mutableIntStateOf(0) }
-    val ordered = remember(list, rot) {
-        if (list.isEmpty()) list else { val k = rot % list.size; list.drop(k) + list.take(k) }
-    }
+    val drafts = remember { HashMap<Long, Draft>() }
+    var skipped by remember { mutableStateOf(listOf<Long>()) }
+    // Skipped cards drop to the bottom, in the order they were skipped.
+    val ordered = remember(list, skipped) { list.sortedBy { if (it.id in skipped) 1 + skipped.indexOf(it.id) else 0 } }
     val total = Session.approved + list.size
     val progress = if (total == 0) 0f else Session.approved.toFloat() / total
     val known = remember(ordered, rules) {
-        ordered.filter { Suggest.fromRules(rules, it.payee, if (it.debit) EXPENSE else INCOME) != null }
+        ordered.filter {
+            Suggest.fromRules(rules, it.payee, if (it.debit) EXPENSE else INCOME) != null && Suggest.account(it, accounts) != 0L
+        }
     }
     var confirmBulk by remember { mutableStateOf(false) }
 
@@ -123,7 +130,7 @@ fun ReviewScreen(onHome: () -> Unit) {
                     Column {
                         Text("Today's review", style = ArthaType.title, color = Color.White)
                         Text(
-                            if (list.isEmpty()) "Nothing waiting" else "${Session.approved + 1} of $total",
+                            if (list.isEmpty()) "Nothing waiting" else "${list.size} waiting · ${Session.approved} done",
                             style = ArthaType.label, color = Color.White.copy(alpha = 0.75f)
                         )
                     }
@@ -142,19 +149,25 @@ fun ReviewScreen(onHome: () -> Unit) {
                 }
             }
         } else {
-            Column(Modifier.fillMaxSize().padding(horizontal = 20.dp).padding(top = 12.dp, bottom = LocalBottomPad.current - 8.dp)) {
-                if (known.isNotEmpty()) {
+            LazyColumn(
+                Modifier.fillMaxSize().padding(horizontal = 20.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 12.dp, bottom = LocalBottomPad.current + 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                if (known.isNotEmpty()) item("bulk") {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                         ArthaButton("Approve ${known.size} known", { confirmBulk = true }, style = BtnStyle.Text, icon = Ic.Sparkles)
                     }
                 }
-                ReviewStack(
-                    items = ordered, accounts = accounts, cats = cats, defaultAcc = defaultAcc,
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    onApprove = { p, d -> approveOne(p, d) },
-                    onSkip = { rot++ },
-                    onDismiss = { p -> Store.db.setPendingStatus(p.id, 2); Store.bump() }
-                )
+                items(ordered, key = { it.id }) { p ->
+                    val d = drafts.getOrPut(p.id) { Draft(p, cats, accounts) }
+                    ReviewCard(
+                        p = p, d = d, cats = cats, accounts = accounts, canSkip = ordered.size > 1,
+                        onApprove = { approveOne(ctx, p, d) },
+                        onSkip = { skipped = skipped + p.id },
+                        onDismiss = { Store.db.setPendingStatus(p.id, 2); Store.bump() }
+                    )
+                }
             }
         }
     }
@@ -166,7 +179,7 @@ fun ReviewScreen(onHome: () -> Unit) {
             title = { Text("Approve ${known.size} known payees?", style = ArthaType.title) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Artha has seen these payees before and will use the category you chose last time.", style = ArthaType.body, color = c.ink600)
+                    Text("Artha has seen these payees before, will use the category you chose last time, and the account matches the SMS.", style = ArthaType.body, color = c.ink600)
                     known.take(6).forEach {
                         Text(
                             "• ${Suggest.noteFromPayee(it.payee).ifBlank { "Payment" }}  ${Money.fmt(it.amount)}",
@@ -184,7 +197,7 @@ fun ReviewScreen(onHome: () -> Unit) {
                         val cat = Suggest.fromRules(rules, item.payee, t) ?: continue
                         Store.db.approve(
                             item,
-                            Rec(0, item.received, t, item.amount, Suggest.noteFromPayee(item.payee), Suggest.account(item, accounts, defaultAcc), cat),
+                            Rec(0, item.received, t, item.amount, Suggest.noteFromPayee(item.payee), Suggest.account(item, accounts), cat),
                             Suggest.keyFromPayee(item.payee)
                         )
                         Session.approved++
@@ -201,165 +214,115 @@ fun ReviewScreen(onHome: () -> Unit) {
     }
 }
 
-private fun approveOne(p: Pending, d: Draft) {
-    val a = Money.parse(d.amount) ?: return
-    Store.db.approve(p, Rec(0, d.time, d.type, a, d.note.trim(), d.accId, d.catId), Suggest.keyFromPayee(p.payee))
-    Session.approved++
-    if (d.type == EXPENSE) Session.spent += a else Session.received += a
-    Store.bump()
-}
-
-// ------------------------------------------------------------------ the stack
-
-@Composable
-private fun ReviewStack(
-    items: List<Pending>, accounts: List<Account>, cats: List<Category>, defaultAcc: Long,
-    modifier: Modifier, onApprove: (Pending, Draft) -> Unit, onSkip: () -> Unit, onDismiss: (Pending) -> Unit
-) {
-    val ctx = LocalContext.current
-    val view = LocalView.current
-    val density = LocalDensity.current
-    val reduce = LocalReduceMotion.current
-    val c = Artha.c
-    val scope = rememberCoroutineScope()
-    val shape = RoundedCornerShape(Radius.xl)
-
-    BoxWithConstraints(modifier) {
-        val widthPx = with(density) { maxWidth.toPx() }
-        val top = items[0]
-        val offX = remember(top.id) { Animatable(0f) }
-        val appear = remember(top.id) { Animatable(if (reduce) 1f else 0.94f) }
-        val draft = remember(top.id) { Draft(top, cats, accounts, defaultAcc) }
-        var dragging by remember(top.id) { mutableStateOf(false) }
-        val lift by animateFloatAsState(if (dragging && !reduce) 1.02f else 1f, Motion.soft(), label = "lift")
-        LaunchedEffect(top.id) { appear.animateTo(1f, Motion.soft()) }
-
-        val drag = (abs(offX.value) / (widthPx * 0.5f)).coerceIn(0f, 1f)
-        val cardH = maxHeight - 28.dp
-
-        // Cards waiting behind the top one.
-        val behind = minOf(2, items.size - 1)
-        for (idx in behind downTo 1) {
-            val p = items[idx]
-            Column(
-                Modifier.fillMaxWidth().height(cardH)
-                    .graphicsLayer {
-                        val s0 = 1f - 0.06f * idx
-                        val s1 = 1f - 0.06f * (idx - 1)
-                        val s = s0 + (s1 - s0) * drag
-                        scaleX = s; scaleY = s
-                        translationY = with(density) { (10.dp * idx).toPx() + ((10.dp * (idx - 1)).toPx() - (10.dp * idx).toPx()) * drag }
-                        transformOrigin = TransformOrigin(0.5f, 0f)
-                    }
-                    .elev(2, shape).clip(shape).background(c.surface).border(1.dp, c.line, shape).padding(24.dp)
-            ) {
-                MoneyText(p.amount, ArthaType.amountL, if (p.debit) c.spend else c.income, sign = if (p.debit) "−" else "+")
-                Text(Suggest.noteFromPayee(p.payee).ifBlank { "Payment" }, style = ArthaType.title, color = c.ink900, maxLines = 1)
-            }
-        }
-
-        suspend fun commit(dir: Int) {
-            if (dir > 0) {
-                val a = Money.parse(draft.amount)
-                if (a == null || a <= 0) {
-                    toast(ctx, "Enter an amount first")
-                    Haptics.reject(view)
-                    offX.animateTo(0f, Motion.soft())
-                    return
-                }
-            }
-            offX.animateTo(dir * widthPx * 1.4f, spring(dampingRatio = 0.9f, stiffness = 320f))
-            if (dir > 0) { Haptics.confirm(view); onApprove(top, draft) } else { Haptics.tick(view); onSkip() }
-        }
-
-        Box(
-            Modifier.fillMaxWidth().height(cardH)
-                .graphicsLayer {
-                    val t = if (widthPx > 0) offX.value / widthPx else 0f
-                    translationX = offX.value
-                    rotationZ = t * 8f
-                    rotationY = if (reduce) 0f else t * 10f
-                    cameraDistance = 12f * density.density
-                    transformOrigin = TransformOrigin(0.5f, 1f)
-                    val s = appear.value * lift
-                    scaleX = s; scaleY = s
-                }
-                .elev(3, shape).clip(shape).background(c.surfaceRaised).border(1.dp, c.line, shape)
-                .draggable(
-                    orientation = Orientation.Horizontal,
-                    state = rememberDraggableState { d -> scope.launch { offX.snapTo(offX.value + d) } },
-                    onDragStarted = { dragging = true },
-                    onDragStopped = { vel ->
-                        dragging = false
-                        scope.launch {
-                            val x = offX.value
-                            val dir = when {
-                                x > widthPx * 0.35f || vel > 1800f -> 1
-                                (x < -widthPx * 0.35f || vel < -1800f) && items.size > 1 -> -1
-                                else -> 0
-                            }
-                            if (dir == 0) offX.animateTo(0f, Motion.soft()) else commit(dir)
-                        }
-                    }
-                )
-        ) {
-            ReviewCardContent(
-                p = top, d = draft, cats = cats, accounts = accounts, canSkip = items.size > 1,
-                onApprove = { scope.launch { commit(1) } },
-                onSkip = { scope.launch { commit(-1) } },
-                onDismiss = { Haptics.reject(view); onDismiss(top) }
-            )
-            // Stamps that fade in with the drag.
-            val stampA = (abs(offX.value) / (widthPx * 0.3f)).coerceIn(0f, 1f)
-            if (offX.value > 0f) {
-                Stamp("APPROVE", c.income, Modifier.align(Alignment.TopStart).padding(24.dp).rotate(-12f).alpha(stampA))
-            } else if (offX.value < 0f && items.size > 1) {
-                Stamp("SKIP", c.ink600, Modifier.align(Alignment.TopEnd).padding(24.dp).rotate(12f).alpha(stampA))
-            }
+private fun approveOne(ctx: android.content.Context, p: Pending, d: Draft) {
+    val a = Money.parse(d.amount)
+    when {
+        a == null || a <= 0 -> { toast(ctx, "Enter an amount first"); d.expanded = true }
+        d.accId == 0L -> toast(ctx, "Choose an account first")
+        else -> {
+            Store.db.approve(p, Rec(0, d.time, d.type, a, d.note.trim(), d.accId, d.catId), Suggest.keyFromPayee(p.payee))
+            Session.approved++
+            if (d.type == EXPENSE) Session.spent += a else Session.received += a
+            Store.bump()
         }
     }
 }
 
-@Composable
-private fun Stamp(text: String, color: Color, modifier: Modifier) {
-    Text(
-        text, modifier.border(2.dp, color, RoundedCornerShape(Radius.xs)).padding(horizontal = 10.dp, vertical = 4.dp),
-        style = ArthaType.bodyStrong, color = color
-    )
-}
+// ------------------------------------------------------------------ the cards
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ReviewCardContent(
+private fun ReviewCard(
     p: Pending, d: Draft, cats: List<Category>, accounts: List<Account>, canSkip: Boolean,
     onApprove: () -> Unit, onSkip: () -> Unit, onDismiss: () -> Unit
 ) {
+    val c = Artha.c
+    val view = LocalView.current
+    val shape = RoundedCornerShape(Radius.xl)
+    val amountColor = if (d.type == EXPENSE) c.spend else c.income
+    val needsAccount = d.accId == 0L
+    var accMenu by remember { mutableStateOf(false) }
+    val catName = cats.firstOrNull { it.id == d.catId }?.name
+
+    Column(
+        Modifier.fillMaxWidth().animateContentSize().elev(2, shape).clip(shape).background(c.surfaceRaised)
+            .border(1.dp, if (needsAccount) c.line else c.forest500.copy(alpha = 0.35f), shape).padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        // Summary: tap to open the editor below.
+        Row(
+            Modifier.fillMaxWidth().pressable(haptic = false, onClick = { d.expanded = !d.expanded }),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    Suggest.noteFromPayee(p.payee).ifBlank { p.sender.ifBlank { "Bank SMS" } }.let { if (d.note.isNotBlank()) d.note else it },
+                    style = ArthaType.bodyStrong, color = c.ink900, maxLines = 1, overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    "${Dates.dayShort(d.time)}, ${Dates.time(d.time)}" + (catName?.let { " · $it" } ?: ""),
+                    style = ArthaType.label, color = c.ink400, maxLines = 1, overflow = TextOverflow.Ellipsis
+                )
+            }
+            val a = Money.parse(d.amount) ?: 0L
+            MoneyText(a, ArthaType.amountM, amountColor, sign = if (d.type == EXPENSE) "−" else "+")
+            Spacer(Modifier.width(8.dp))
+            Icon(painterResource(if (d.expanded) Ic.ChevronUp else Ic.ChevronDown), null, Modifier.size(20.dp), tint = c.ink400)
+        }
+
+        // Account: required before approving.
+        Box {
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.m))
+                    .background(if (needsAccount) c.gold100 else c.sage50)
+                    .pressable(haptic = false, onClick = { accMenu = true }).padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Account", style = ArthaType.label, color = c.ink600, modifier = Modifier.weight(1f))
+                Text(
+                    accounts.firstOrNull { it.id == d.accId }?.name ?: "Choose account",
+                    style = ArthaType.bodyStrong, color = if (needsAccount) c.ink900 else c.accent
+                )
+                Spacer(Modifier.width(6.dp))
+                Icon(painterResource(Ic.ChevronDown), null, Modifier.size(18.dp), tint = c.ink400)
+            }
+            DropdownMenu(expanded = accMenu, onDismissRequest = { accMenu = false }) {
+                accounts.forEach { a ->
+                    DropdownMenuItem(text = { Text(a.name, style = ArthaType.body) }, onClick = { accMenu = false; d.accId = a.id })
+                }
+            }
+        }
+
+        if (d.expanded) ReviewEditor(p, d, cats)
+
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            ArthaButton("Approve", {
+                if (needsAccount) Haptics.reject(view) else Haptics.confirm(view)
+                onApprove()
+            }, Modifier.weight(1f), icon = Ic.Check)
+            if (canSkip) ArthaButton("Skip", { Haptics.tick(view); onSkip() }, style = BtnStyle.Secondary)
+        }
+    }
+}
+
+@Composable
+private fun ReviewEditor(p: Pending, d: Draft, cats: List<Category>) {
     val ctx = LocalContext.current
     val c = Artha.c
     val typeCats = cats.filter { it.type == d.type }
-    val base = remember(d.type, p.id) {
-        val used = Store.db.categoryUse(System.currentTimeMillis() - 90L * 86_400_000L, d.type)
-        (listOf(d.catId) + used).distinct().filter { id -> typeCats.any { it.id == id } }.take(4)
-    }
-    val chips = if (d.catId in base || d.catId == 0L) base else base + d.catId
-    var more by remember { mutableStateOf(false) }
-    var newCat by remember { mutableStateOf(false) }
     val amountColor = if (d.type == EXPENSE) c.spend else c.income
+    var catMenu by remember { mutableStateOf(false) }
+    var newCat by remember { mutableStateOf(false) }
 
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Divider()
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(p.sender.ifBlank { "Bank SMS" }, style = ArthaType.label, color = c.ink400, modifier = Modifier.weight(1f), maxLines = 1)
-            Text("${Dates.dayShort(p.received)}, ${Dates.time(p.received)}", style = ArthaType.label, color = c.ink400)
         }
         Segmented(listOf("Expense", "Income"), if (d.type == EXPENSE) 0 else 1, {
             d.type = if (it == 0) EXPENSE else INCOME
             d.catId = Suggest.category(Store.db, p.payee, p.body, d.type, cats)
         })
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(if (d.type == EXPENSE) "−" else "+", style = ArthaType.amountL, color = amountColor)
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Text("₹", style = ArthaType.amountL.copy(fontSize = ArthaType.amountL.fontSize * 0.7f), color = amountColor.copy(alpha = 0.7f))
             BasicTextField(
                 value = d.amount,
@@ -371,25 +334,36 @@ private fun ReviewCardContent(
         }
         BasicTextField(
             value = d.note, onValueChange = { d.note = it.take(80) },
-            textStyle = ArthaType.title.copy(color = c.ink900), singleLine = true, cursorBrush = SolidColor(c.accent),
+            textStyle = ArthaType.bodyStrong.copy(color = c.ink900), singleLine = true, cursorBrush = SolidColor(c.accent),
             decorationBox = { inner ->
                 Box {
-                    if (d.note.isEmpty()) Text("Add a note", style = ArthaType.title, color = c.ink400)
+                    if (d.note.isEmpty()) Text("Add a note", style = ArthaType.bodyStrong, color = c.ink400)
                     inner()
                 }
             }
         )
-        SectionLabel("Category")
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            chips.forEach { id ->
-                val cat = typeCats.firstOrNull { it.id == id } ?: return@forEach
-                ArthaChip(cat.name, selected = d.catId == id, onClick = { d.catId = id }, icon = CategoryStyle.of(cat.name).icon)
+        Divider()
+        Box {
+            InfoRow("Category", typeCats.firstOrNull { it.id == d.catId }?.name ?: "Choose", onClick = { catMenu = true }, trailing = Ic.ChevronDown)
+            DropdownMenu(expanded = catMenu, onDismissRequest = { catMenu = false }) {
+                DropdownMenuItem(
+                    text = { Text("New category", style = ArthaType.bodyStrong, color = c.accent) },
+                    leadingIcon = { Icon(painterResource(Ic.Plus), null, tint = c.accent) },
+                    onClick = { catMenu = false; newCat = true }
+                )
+                typeCats.forEach { cat ->
+                    DropdownMenuItem(
+                        text = { Text(cat.name, style = ArthaType.body) },
+                        leadingIcon = { CategoryTile(cat.name, size = 32.dp) },
+                        onClick = { catMenu = false; d.catId = cat.id }
+                    )
+                }
             }
-            ArthaChip("More", selected = false, onClick = { more = true }, icon = Ic.ChevronDown)
         }
         Divider()
-        PickerRow("Account", accounts.firstOrNull { it.id == d.accId }?.name ?: "-", accounts.map { it.id to it.name }, { d.accId = it })
         InfoRow("Date", Dates.day(d.time), onClick = { pickDate(ctx, d.time) { d.time = it } })
+        Divider()
+        InfoRow("Time", Dates.time(d.time), onClick = { pickTime(ctx, d.time) { d.time = it } })
         Row(Modifier.fillMaxWidth().pressable(haptic = false, onClick = { d.showSms = !d.showSms }).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(painterResource(Ic.MessageSquareText), null, Modifier.size(18.dp), tint = c.ink400)
             Spacer(Modifier.width(8.dp))
@@ -401,45 +375,8 @@ private fun ReviewCardContent(
                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.s)).background(c.sage50).padding(12.dp)
             )
         }
-        Spacer(Modifier.height(2.dp))
-        ArthaButton("Approve", onApprove, Modifier.fillMaxWidth(), icon = Ic.Check)
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            if (canSkip) ArthaButton("Skip", onSkip, style = BtnStyle.Text)
-            ArthaButton("Not a transaction", onDismiss, style = BtnStyle.Text)
-        }
-    }
-
-    if (more) {
-        AlertDialog(
-            onDismissRequest = { more = false }, containerColor = c.surfaceRaised, shape = RoundedCornerShape(Radius.xl),
-            title = { Text("Choose a category", style = ArthaType.title) },
-            text = {
-                Column(Modifier.verticalScroll(rememberScrollState())) {
-                    Row(
-                        Modifier.fillMaxWidth().pressable(onClick = { more = false; newCat = true }).padding(vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(Modifier.size(40.dp).clip(RoundedCornerShape(Radius.m)).background(c.forest100), contentAlignment = Alignment.Center) {
-                            Icon(painterResource(Ic.Plus), null, Modifier.size(20.dp), tint = c.accent)
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Text("New category", style = ArthaType.bodyStrong, color = c.accent, modifier = Modifier.weight(1f))
-                    }
-                    typeCats.forEach { cat ->
-                        Row(
-                            Modifier.fillMaxWidth().pressable(onClick = { d.catId = cat.id; more = false }).padding(vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            CategoryTile(cat.name, size = 40.dp)
-                            Spacer(Modifier.width(12.dp))
-                            Text(cat.name, style = ArthaType.bodyStrong, color = c.ink900, modifier = Modifier.weight(1f))
-                            if (d.catId == cat.id) Icon(painterResource(Ic.Check), null, Modifier.size(18.dp), tint = c.accent)
-                        }
-                    }
-                }
-            },
-            confirmButton = { ArthaButton("Close", { more = false }, style = BtnStyle.Text) }
-        )
+        val view = LocalView.current
+        ArthaButton("Not a transaction", { Haptics.reject(view); Store.db.setPendingStatus(p.id, 2); Store.bump() }, style = BtnStyle.Text)
     }
     if (newCat) NewCategoryDialog(d.type, onClose = { newCat = false }, onCreated = { d.catId = it })
 }

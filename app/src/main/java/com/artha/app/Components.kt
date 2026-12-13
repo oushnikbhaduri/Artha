@@ -143,7 +143,7 @@ fun Modifier.entrance(key: String, index: Int): Modifier = composed {
 fun MoneyText(
     paise: Long, style: TextStyle, color: Color, modifier: Modifier = Modifier,
     sign: String = "", countUp: Boolean = false, symbolColor: Color = Color.Unspecified,
-    textAlign: TextAlign? = null
+    textAlign: TextAlign? = null, symbol: Boolean = true
 ) {
     val reduce = LocalReduceMotion.current
     var shown by remember { mutableLongStateOf(if (countUp && !reduce) 0L else paise) }
@@ -162,7 +162,7 @@ fun MoneyText(
     val prefix = if (sign.isNotEmpty()) sign else if (shown < 0) "−" else ""
     val text = buildAnnotatedString {
         append(prefix)
-        withStyle(SpanStyle(fontSize = style.fontSize * 0.7f, color = sym)) { append("₹") }
+        if (symbol) withStyle(SpanStyle(fontSize = style.fontSize * 0.7f, color = sym)) { append("₹") }
         append(Money.grouped(abs(shown)))
     }
     Text(text, modifier, style = style, color = color, maxLines = 1, textAlign = textAlign)
@@ -329,7 +329,7 @@ fun TxnRow(
     // The category is the headline; the note (or, without one, the account) is the second line.
     val title = if (isT) "Transfer" else cat?.name ?: "Uncategorised"
     val meta = if (isT) "${accounts[r.accountId]?.name ?: "-"} → ${accounts[r.toAccountId]?.name ?: "-"}"
-    else r.note.ifBlank { accounts[r.accountId]?.name ?: "" }
+    else listOf(r.note.trim(), accounts[r.accountId]?.name ?: "").filter { it.isNotEmpty() }.joinToString(" · ")
     Column(modifier.fillMaxWidth()) {
         Row(
             Modifier.fillMaxWidth().pressable(onClick = onClick).heightIn(min = 56.dp).padding(vertical = 6.dp),
@@ -347,7 +347,7 @@ fun TxnRow(
                 EXPENSE -> "−" to c.spend
                 else -> "" to c.ink600
             }
-            MoneyText(r.amount, ArthaType.amountM, col, sign = sign)
+            MoneyText(r.amount, ArthaType.amountM, col, sign = sign, symbol = false)
         }
         Box(Modifier.padding(start = 52.dp).fillMaxWidth().height(1.dp).background(c.line.copy(alpha = 0.7f)))
     }

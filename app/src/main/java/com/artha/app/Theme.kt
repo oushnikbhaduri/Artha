@@ -19,9 +19,19 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -40,27 +50,80 @@ data class ArthaColors(
     val income: Color, val spend: Color, val warn: Color, val over: Color
 )
 
-// Palette taken from the Artha logo: deep maroon, saffron and warm cream.
-// (Field names keep their "forest" prefix from the first design pass; the values are now maroon.)
-val LightColors = ArthaColors(
-    dark = false,
-    forest900 = Color(0xFF5A0A10), forest700 = Color(0xFF8B0A0F), forest500 = Color(0xFFA9302A),
-    forest100 = Color(0xFFFBE0CA), sage50 = Color(0xFFFFF1E2), gold500 = Color(0xFFE67E00),
-    gold100 = Color(0xFFFCE6C6), bg = Color(0xFFFFF6EB), surface = Color(0xFFFFFCF8),
-    surfaceRaised = Color(0xFFFFFFFF), ink900 = Color(0xFF2B1412), ink600 = Color(0xFF6B4A44),
-    ink400 = Color(0xFFA08882), line = Color(0xFFF1E0CD), income = Color(0xFF3C7D50),
-    spend = Color(0xFFD2693F), warn = Color(0xFFD98A1F), over = Color(0xFFB3261E)
-)
+// Four palettes, one for each part of the day. Field names keep their "forest" prefix from the first design pass:
+// forest900/700 are the header band, forest500 the accent on dark surfaces, forest100 a soft tint,
+// gold500/100 the highlight colour (add button, progress). Income is always green and spend always red.
+object Palettes {
+    /** Morning: clear sky blue with sun yellow. */
+    val Sky = ArthaColors(
+        dark = false,
+        forest900 = Color(0xFF174E80), forest700 = Color(0xFF2672B5), forest500 = Color(0xFF3F8BD0),
+        forest100 = Color(0xFFDCEBF9), sage50 = Color(0xFFEAF3FB), gold500 = Color(0xFFFFC145),
+        gold100 = Color(0xFFFFF0CC), bg = Color(0xFFF2F8FD), surface = Color(0xFFFFFFFF),
+        surfaceRaised = Color(0xFFFFFFFF), ink900 = Color(0xFF12263A), ink600 = Color(0xFF4A5F75),
+        ink400 = Color(0xFF8497AB), line = Color(0xFFDDE8F3), income = Color(0xFF2E8B57),
+        spend = Color(0xFFD6403A), warn = Color(0xFFD98A1F), over = Color(0xFFB3261E)
+    )
 
-val DarkColors = ArthaColors(
-    dark = true,
-    forest900 = Color(0xFF45080D), forest700 = Color(0xFF7A1218), forest500 = Color(0xFFE0745E),
-    forest100 = Color(0xFF3A1B1A), sage50 = Color(0xFF1F100F), gold500 = Color(0xFFF0942A),
-    gold100 = Color(0xFF3A2612), bg = Color(0xFF190D0C), surface = Color(0xFF241413),
-    surfaceRaised = Color(0xFF301B19), ink900 = Color(0xFFFBEEE3), ink600 = Color(0xFFD3B9AE),
-    ink400 = Color(0xFF9A817A), line = Color(0xFF3A2523), income = Color(0xFF6FCF8B),
-    spend = Color(0xFFF08A5D), warn = Color(0xFFF0A33A), over = Color(0xFFF07468)
-)
+    /** Afternoon: deep ocean teal with coral. */
+    val Ocean = ArthaColors(
+        dark = false,
+        forest900 = Color(0xFF0A545B), forest700 = Color(0xFF0E7C86), forest500 = Color(0xFF2A9AA5),
+        forest100 = Color(0xFFD5EEF0), sage50 = Color(0xFFE6F4F5), gold500 = Color(0xFFFF7A59),
+        gold100 = Color(0xFFFFE0D6), bg = Color(0xFFF0F8F9), surface = Color(0xFFFFFFFF),
+        surfaceRaised = Color(0xFFFFFFFF), ink900 = Color(0xFF0F2A2D), ink600 = Color(0xFF436468),
+        ink400 = Color(0xFF86A2A5), line = Color(0xFFD8E9EB), income = Color(0xFF2E8B57),
+        spend = Color(0xFFD6403A), warn = Color(0xFFD98A1F), over = Color(0xFFB3261E)
+    )
+
+    /** Evening: dusk violet with rose pink. */
+    val Dusk = ArthaColors(
+        dark = false,
+        forest900 = Color(0xFF3F2A73), forest700 = Color(0xFF5B3FA0), forest500 = Color(0xFF7A5CC4),
+        forest100 = Color(0xFFE7DFF6), sage50 = Color(0xFFF0EAFA), gold500 = Color(0xFFFF8FA3),
+        gold100 = Color(0xFFFFE1E7), bg = Color(0xFFF6F2FB), surface = Color(0xFFFFFFFF),
+        surfaceRaised = Color(0xFFFFFFFF), ink900 = Color(0xFF241A38), ink600 = Color(0xFF5B4E75),
+        ink400 = Color(0xFF9488AA), line = Color(0xFFE5DDF0), income = Color(0xFF2E8B57),
+        spend = Color(0xFFD6403A), warn = Color(0xFFD98A1F), over = Color(0xFFB3261E)
+    )
+
+    /** Night: midnight navy with moon gold. */
+    val Midnight = ArthaColors(
+        dark = true,
+        forest900 = Color(0xFF0A1226), forest700 = Color(0xFF1B2B4D), forest500 = Color(0xFF9DB8F5),
+        forest100 = Color(0xFF1B2744), sage50 = Color(0xFF0E1630), gold500 = Color(0xFFF2C14E),
+        gold100 = Color(0xFF3A3012), bg = Color(0xFF0A1020), surface = Color(0xFF131C33),
+        surfaceRaised = Color(0xFF1A2542), ink900 = Color(0xFFE8EDF7), ink600 = Color(0xFFB4BFD6),
+        ink400 = Color(0xFF7A88A6), line = Color(0xFF25314F), income = Color(0xFF6FCF8B),
+        spend = Color(0xFFFF6B6B), warn = Color(0xFFF0A33A), over = Color(0xFFFF8A80)
+    )
+
+    val names = listOf("Auto", "Sky", "Ocean", "Dusk", "Midnight")
+
+    /** 1 = Sky (5 am to 11 am), 2 = Ocean (11 am to 4 pm), 3 = Dusk (4 pm to 8 pm), 4 = Midnight (8 pm to 5 am). */
+    fun forHour(hour: Int = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)): Int = when (hour) {
+        in 5..10 -> 1
+        in 11..15 -> 2
+        in 16..19 -> 3
+        else -> 4
+    }
+
+    fun of(index: Int): ArthaColors = when (index) { 1 -> Sky; 2 -> Ocean; 3 -> Dusk; else -> Midnight }
+
+    fun mix(a: ArthaColors, b: ArthaColors, t: Float) = ArthaColors(
+        dark = if (t < 0.5f) a.dark else b.dark,
+        forest900 = lerp(a.forest900, b.forest900, t), forest700 = lerp(a.forest700, b.forest700, t),
+        forest500 = lerp(a.forest500, b.forest500, t), forest100 = lerp(a.forest100, b.forest100, t),
+        sage50 = lerp(a.sage50, b.sage50, t), gold500 = lerp(a.gold500, b.gold500, t), gold100 = lerp(a.gold100, b.gold100, t),
+        bg = lerp(a.bg, b.bg, t), surface = lerp(a.surface, b.surface, t), surfaceRaised = lerp(a.surfaceRaised, b.surfaceRaised, t),
+        ink900 = lerp(a.ink900, b.ink900, t), ink600 = lerp(a.ink600, b.ink600, t), ink400 = lerp(a.ink400, b.ink400, t),
+        line = lerp(a.line, b.line, t), income = lerp(a.income, b.income, t), spend = lerp(a.spend, b.spend, t),
+        warn = lerp(a.warn, b.warn, t), over = lerp(a.over, b.over, t)
+    )
+}
+
+val LightColors = Palettes.Sky
+val DarkColors = Palettes.Midnight
 
 val LocalArtha = staticCompositionLocalOf { LightColors }
 val LocalReduceMotion = staticCompositionLocalOf { false }
@@ -136,9 +199,25 @@ private fun materialTypography(): Typography {
 
 @Composable
 fun ArthaTheme(content: @Composable () -> Unit) {
+    // Mode 0 follows the clock; 1 to 4 pin Sky, Ocean, Dusk or Midnight. Changes fade over about a second.
     val mode = Store.themeMode
-    val dark = when (mode) { 1 -> false; 2 -> true; else -> isSystemInDarkTheme() }
-    val c = if (dark) DarkColors else LightColors
+    var autoIdx by remember { mutableIntStateOf(Palettes.forHour()) }
+    LaunchedEffect(Unit) { while (true) { delay(30_000); autoIdx = Palettes.forHour() } }
+    val target = Palettes.of(if (mode in 1..4) mode else autoIdx)
+    val reduce = LocalReduceMotion.current
+    var from by remember { mutableStateOf(target) }
+    var to by remember { mutableStateOf(target) }
+    val progress = remember { Animatable(1f) }
+    LaunchedEffect(target) {
+        if (target !== to) {
+            from = Palettes.mix(from, to, progress.value)
+            to = target
+            progress.snapTo(0f)
+            progress.animateTo(1f, tween(if (reduce) 0 else 900))
+        }
+    }
+    val c = Palettes.mix(from, to, progress.value)
+    val dark = c.dark
     val scheme = if (dark) {
         darkColorScheme(
             primary = c.forest500, onPrimary = Color.White, primaryContainer = c.forest100, onPrimaryContainer = c.ink900,

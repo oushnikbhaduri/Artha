@@ -36,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,7 +53,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
 
 @Composable
@@ -69,6 +73,8 @@ fun HomeScreen(onReview: () -> Unit, onReports: () -> Unit, onProfile: () -> Uni
     val pending = remember(v) { Store.db.pendingCount() }
     val recent = remember(v) { Store.db.recent(5) }
     val prefs = remember { Prefs(ctx) }
+    val scope = rememberCoroutineScope()
+    var scanOpen by remember { mutableStateOf(false) }
     val name = remember(v) { prefs.name }
     // Home shows one account's balance, or all together, and keeps it hidden until the eye is tapped.
     val shownAcc = remember(v, accMap) { accMap[prefs.balanceAccount] }
@@ -77,7 +83,7 @@ fun HomeScreen(onReview: () -> Unit, onReports: () -> Unit, onProfile: () -> Uni
     val hidden = prefs.balanceHidden && !Store.revealed
 
     ScreenFrame(
-        headerMax = 212.dp, headerMin = 64.dp,
+        headerMax = 204.dp, headerMin = 64.dp,
         header = { p ->
             HomeHeader(
                 p, total, balLabel, hidden, { Store.revealed = !Store.revealed }, accounts,
@@ -87,7 +93,7 @@ fun HomeScreen(onReview: () -> Unit, onReports: () -> Unit, onProfile: () -> Uni
     ) {
         LazyColumn(
             Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 24.dp, bottom = LocalBottomPad.current),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 32.dp, bottom = LocalBottomPad.current),
             verticalArrangement = Arrangement.spacedBy(28.dp)
         ) {
             if (pending > 0) {
@@ -144,6 +150,10 @@ fun HomeScreen(onReview: () -> Unit, onReports: () -> Unit, onProfile: () -> Uni
             item(key = "recent-head") {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     SectionLabel("Recent", Modifier.weight(1f))
+                    ArthaButton("Scan inbox", {
+                        if (ctx.checkSelfPermission(android.Manifest.permission.READ_SMS) != android.content.pm.PackageManager.PERMISSION_GRANTED) toast(ctx, "Allow SMS access first (Settings)")
+                        else scanOpen = true
+                    }, style = BtnStyle.Text, icon = Ic.ScanLine)
                     ArthaButton("See all", onActivity, style = BtnStyle.Text)
                 }
             }
@@ -162,6 +172,39 @@ fun HomeScreen(onReview: () -> Unit, onReports: () -> Unit, onProfile: () -> Uni
             }
         }
     }
+    if (scanOpen) {
+        ScanDialog(onClose = { scanOpen = false }) { days ->
+            scanOpen = false
+            scope.launch(Dispatchers.IO) {
+                val n = SmsIngest.scan(ctx, days)
+                withContext(Dispatchers.Main) { toast(ctx, "Found $n new transactions"); Store.bump() }
+            }
+        }
+    }
+}
+
+/** Asks how many days of the SMS inbox to look through. */
+@Composable
+private fun ScanDialog(onClose: () -> Unit, onScan: (Int) -> Unit) {
+    val ctx = LocalContext.current
+    var days by remember { mutableStateOf("30") }
+    AlertDialog(
+        onDismissRequest = onClose, containerColor = Artha.c.surfaceRaised, shape = RoundedCornerShape(Radius.xl),
+        title = { Text("Scan inbox", style = ArthaType.title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("Look through bank SMS from the last number of days you choose. Ones already in Artha are skipped.", style = ArthaType.body, color = Artha.c.ink600)
+                ArthaField(days, { days = it.filter { ch -> ch.isDigit() }.take(4) }, "Days", keyboardType = KeyboardType.Number)
+            }
+        },
+        confirmButton = {
+            ArthaButton("Scan", {
+                val n = days.toIntOrNull() ?: 0
+                if (n < 1) toast(ctx, "Enter at least 1 day") else onScan(n)
+            }, style = BtnStyle.Text)
+        },
+        dismissButton = { ArthaButton("Cancel", onClose, style = BtnStyle.Text) }
+    )
 }
 
 /** Types the name out letter by letter the first time Home appears in a session. */
@@ -234,7 +277,7 @@ private fun HomeHeader(
                         )
                     }
                     .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(Radius.l))
-                    .padding(horizontal = 20.dp, vertical = 14.dp)
+                    .padding(horizontal = 18.dp, vertical = 12.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) {
@@ -260,17 +303,26 @@ private fun HomeHeader(
                         )
                     }
                 }
-                HideableMoney(total, hidden, ArthaType.display, Color.White, countUp = true)
-                Spacer(Modifier.height(4.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("In ", style = ArthaType.label, color = Color.White.copy(alpha = 0.6f))
-                    HideableMoney(income, hidden, ArthaType.label, Color.White.copy(alpha = 0.9f))
-                    Text("   Out ", style = ArthaType.label, color = Color.White.copy(alpha = 0.6f))
-                    HideableMoney(spent, hidden, ArthaType.label, Color.White.copy(alpha = 0.9f))
-                    Text("  this month", style = ArthaType.label, color = Color.White.copy(alpha = 0.6f))
+                HideableMoney(total, hidden, ArthaType.amountL, Color.White, countUp = true)
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    FlowChip("In", income, hidden)
+                    FlowChip("Out", spent, hidden)
+                    Text("this month", style = ArthaType.overline, color = Color.White.copy(alpha = 0.6f))
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun FlowChip(label: String, paise: Long, hidden: Boolean) {
+    Row(
+        Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.14f)).padding(horizontal = 10.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("$label ", style = ArthaType.overline, color = Color.White.copy(alpha = 0.7f))
+        HideableMoney(paise, hidden, ArthaType.overline, Color.White)
     }
 }
 

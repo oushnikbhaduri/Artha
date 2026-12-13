@@ -36,7 +36,7 @@ object Store {
 
     fun init(ctx: Context) {
         db = Db.get(ctx)
-        themeMode = Prefs(ctx).theme
+        themeMode = Prefs(ctx).palette
         CategoryStyle.refresh(db.categories())
     }
 
@@ -115,6 +115,15 @@ object Dates {
 }
 
 fun toast(ctx: Context, msg: String) = Toast.makeText(ctx, msg, Toast.LENGTH_LONG).show()
+
+fun pickTime(ctx: Context, cur: Long, onDone: (Long) -> Unit) {
+    val c = Calendar.getInstance().apply { timeInMillis = cur }
+    android.app.TimePickerDialog(
+        ctx,
+        { _, h, m -> c.set(Calendar.HOUR_OF_DAY, h); c.set(Calendar.MINUTE, m); c.set(Calendar.SECOND, 0); onDone(c.timeInMillis) },
+        c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE), false
+    ).show()
+}
 
 fun pickDate(ctx: Context, cur: Long, onDone: (Long) -> Unit) {
     val c = Calendar.getInstance().apply { timeInMillis = cur }

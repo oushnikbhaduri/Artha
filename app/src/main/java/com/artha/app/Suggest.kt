@@ -65,12 +65,12 @@ object Suggest {
             ?: cats.firstOrNull { it.type == type }?.id ?: 0L
     }
 
-    /** Account whose "SMS digits" match the SMS, else the default account, else the first one. */
-    fun account(p: Pending, accounts: List<Account>, defaultId: Long): Long {
+    /** Account whose "SMS digits" match the SMS exactly, otherwise 0: the person has to choose. */
+    fun account(p: Pending, accounts: List<Account>): Long {
         if (p.tail.isNotEmpty()) {
             accounts.firstOrNull { it.tail.isNotEmpty() && it.tail.takeLast(4) == p.tail }?.let { return it.id }
         }
-        return accounts.firstOrNull { it.id == defaultId }?.id ?: accounts.firstOrNull()?.id ?: 0L
+        return 0L
     }
 
     private val emojis = mapOf(

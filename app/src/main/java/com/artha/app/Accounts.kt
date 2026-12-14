@@ -76,9 +76,7 @@ fun AccountsScreen(onClose: () -> Unit, onTransactions: (Account) -> Unit) {
                 val n = counts[a.id] ?: 0
                 ArthaCard(Modifier.fillMaxWidth().entrance("acc-${a.id}", 0), padding = 16.dp) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(Modifier.size(44.dp).clip(RoundedCornerShape(Radius.m)).background(c.forest100), contentAlignment = Alignment.Center) {
-                            Icon(painterResource(Ic.Wallet), null, Modifier.size(22.dp), tint = c.accent)
-                        }
+                        AccountTile(a, 48.dp)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
                             Text(a.name, style = ArthaType.bodyStrong, color = c.ink900, maxLines = 1, overflow = TextOverflow.Ellipsis)

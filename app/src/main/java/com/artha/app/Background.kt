@@ -148,6 +148,14 @@ class SmsReceiver : BroadcastReceiver() {
 }
 
 object Reminder {
+    /** False when notifications are switched off for Artha (the runtime permission on Android 13+, or the app's notification switch). */
+    fun canNotify(ctx: Context): Boolean {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) return false
+        return ctx.getSystemService(NotificationManager::class.java).areNotificationsEnabled()
+    }
+
     fun schedule(ctx: Context) {
         val prefs = Prefs(ctx)
         val am = ctx.getSystemService(AlarmManager::class.java)
@@ -175,34 +183,40 @@ object Reminder {
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         try {
-            val n = Db.get(ctx).pendingCount()
-            if (n > 0) notifyPending(ctx, n)
+            // Always remind at the chosen time; the wording changes when nothing is waiting.
+            Reminder.post(ctx, Db.get(ctx).pendingCount())
         } finally {
             Reminder.schedule(ctx) // set up tomorrow's alarm
         }
     }
+}
 
-    private fun notifyPending(ctx: Context, n: Int) {
-        if (Build.VERSION.SDK_INT >= 33 &&
-            ctx.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) return
-        val nm = ctx.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel("review", "Daily review", NotificationManager.IMPORTANCE_DEFAULT))
-        val open = PendingIntent.getActivity(
-            ctx, 2,
-            Intent(ctx, MainActivity::class.java).putExtra("review", true)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+/** Posting the daily reminder (also used by the test button in Settings). */
+fun Reminder.post(ctx: Context, n: Int): Boolean {
+    if (!canNotify(ctx)) return false
+    val nm = ctx.getSystemService(NotificationManager::class.java)
+    nm.createNotificationChannel(NotificationChannel("review", "Daily review", NotificationManager.IMPORTANCE_DEFAULT))
+    val open = PendingIntent.getActivity(
+        ctx, 2,
+        Intent(ctx, MainActivity::class.java).putExtra("review", true)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+    )
+    val note = Notification.Builder(ctx, "review")
+        .setSmallIcon(R.drawable.ic_notif)
+        .setContentTitle(if (n > 0) "Your day in money, ready in 2 minutes" else "A quick look at today")
+        .setContentText(
+            when (n) {
+                0 -> "Nothing waiting in Review. Add anything you spent in cash."
+                1 -> "1 transaction is ready for a quick look"
+                else -> "$n transactions are ready for a quick look"
+            }
         )
-        val note = Notification.Builder(ctx, "review")
-            .setSmallIcon(R.drawable.ic_notif)
-            .setContentTitle("Your day in money, ready in 2 minutes")
-            .setContentText(if (n == 1) "1 transaction is ready for a quick look" else "$n transactions are ready for a quick look")
-            .setContentIntent(open)
-            .setAutoCancel(true)
-            .build()
-        nm.notify(1, note)
-    }
+        .setContentIntent(open)
+        .setAutoCancel(true)
+        .build()
+    nm.notify(1, note)
+    return true
 }
 
 /** Re-arms the daily alarm after a reboot or an app update. */

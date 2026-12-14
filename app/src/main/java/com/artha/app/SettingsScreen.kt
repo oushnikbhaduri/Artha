@@ -177,13 +177,35 @@ fun SettingsScreen(onClose: () -> Unit) {
                     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text("Daily review reminder", style = ArthaType.body, color = c.ink600, modifier = Modifier.weight(1f))
                         Switch(
-                            checked = remOn, onCheckedChange = { remOn = it; prefs.reminderOn = it; Reminder.schedule(ctx) },
+                            checked = remOn, onCheckedChange = {
+                                remOn = it; prefs.reminderOn = it; Reminder.schedule(ctx)
+                                if (it && Build.VERSION.SDK_INT >= 33 && !has(Manifest.permission.POST_NOTIFICATIONS)) {
+                                    permLauncher.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
+                                }
+                            },
                             colors = SwitchDefaults.colors(
                                 checkedTrackColor = c.forest500, checkedThumbColor = androidx.compose.ui.graphics.Color.White,
                                 uncheckedTrackColor = c.line, uncheckedBorderColor = c.line, uncheckedThumbColor = c.ink400
                             )
                         )
                     }
+                    Divider()
+                    InfoRow(
+                        "Send a test reminder",
+                        if (Reminder.canNotify(ctx)) "Check it shows up" else "Notifications are off",
+                        onClick = {
+                            if (Reminder.canNotify(ctx)) {
+                                Reminder.post(ctx, Store.db.pendingCount()); toast(ctx, "Sent. Check your notifications.")
+                            } else if (Build.VERSION.SDK_INT >= 33 && !has(Manifest.permission.POST_NOTIFICATIONS)) {
+                                permLauncher.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
+                            } else {
+                                ctx.startActivity(
+                                    Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName)
+                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                )
+                            }
+                        }
+                    )
                     Divider()
                     InfoRow("Review time", "%02d:%02d".format(prefs.hour, prefs.minute), onClick = {
                         val start = java.util.Calendar.getInstance().apply {

@@ -16,7 +16,8 @@ const val EXPENSE = 2
 const val INCOME = 1
 const val TRANSFER = 3
 
-data class Account(val id: Long, val name: String, val icon: Int, val initial: Long, val tail: String)
+/** [icon] is only kept for .mbak files; [art] is the 1-based picked illustration in [AccountArt] (0 = guess from the name). */
+data class Account(val id: Long, val name: String, val icon: Int, val initial: Long, val tail: String, val art: Int = 0)
 /** [sym] and [color] are 1-based picks from [CategoryLook]; 0 means automatic. [icon] is only kept for .mbak files. */
 data class Category(val id: Long, val name: String, val type: Int, val icon: Int, val sym: Int = 0, val color: Int = 0, val note: String = "")
 data class Rec(
@@ -29,7 +30,7 @@ data class Pending(
     val debit: Boolean, val payee: String, val ref: String, val tail: String, val balance: Long
 )
 
-class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "artha.db", null, 2) {
+class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "artha.db", null, 3) {
     companion object {
         @Volatile private var inst: Db? = null
         fun get(ctx: Context): Db = inst ?: synchronized(this) {
@@ -44,7 +45,7 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "artha.db", n
     }
 
     override fun onCreate(d: SQLiteDatabase) {
-        d.execSQL("CREATE TABLE accounts(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, icon INTEGER NOT NULL DEFAULT 325, initial INTEGER NOT NULL DEFAULT 0, tail TEXT NOT NULL DEFAULT '')")
+        d.execSQL("CREATE TABLE accounts(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, icon INTEGER NOT NULL DEFAULT 325, initial INTEGER NOT NULL DEFAULT 0, tail TEXT NOT NULL DEFAULT '', art INTEGER NOT NULL DEFAULT 0)")
         d.execSQL("CREATE TABLE categories(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, type INTEGER NOT NULL, icon INTEGER NOT NULL DEFAULT 0, sym INTEGER NOT NULL DEFAULT 0, color INTEGER NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT '')")
         d.execSQL("CREATE TABLE records(id INTEGER PRIMARY KEY, time INTEGER NOT NULL, type INTEGER NOT NULL, amount INTEGER NOT NULL, note TEXT NOT NULL DEFAULT '', account_id INTEGER NOT NULL, category_id INTEGER NOT NULL DEFAULT 0, to_account_id INTEGER NOT NULL DEFAULT 0, ref TEXT NOT NULL DEFAULT '')")
         d.execSQL("CREATE INDEX idx_rec_time ON records(time)")
@@ -63,6 +64,7 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "artha.db", n
             d.execSQL("ALTER TABLE categories ADD COLUMN color INTEGER NOT NULL DEFAULT 0")
             d.execSQL("ALTER TABLE categories ADD COLUMN note TEXT NOT NULL DEFAULT ''")
         }
+        if (o < 3) d.execSQL("ALTER TABLE accounts ADD COLUMN art INTEGER NOT NULL DEFAULT 0")
     }
 
     private fun <T> q(sql: String, args: Array<String> = emptyArray(), f: (Cursor) -> T): List<T> {
@@ -85,19 +87,19 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "artha.db", n
 
     // ---------- accounts ----------
     fun accounts(): List<Account> =
-        q("SELECT id,name,icon,initial,tail FROM accounts ORDER BY id") {
-            Account(it.getLong(0), it.getString(1), it.getInt(2), it.getLong(3), it.getString(4))
+        q("SELECT id,name,icon,initial,tail,art FROM accounts ORDER BY id") {
+            Account(it.getLong(0), it.getString(1), it.getInt(2), it.getLong(3), it.getString(4), it.getInt(5))
         }
 
     fun accountByName(name: String): Account? = accounts().firstOrNull { it.name.equals(name, true) }
 
-    fun addAccount(name: String, icon: Int, initial: Long, tail: String): Long {
-        val cv = ContentValues().apply { put("name", name); put("icon", icon); put("initial", initial); put("tail", tail) }
+    fun addAccount(name: String, icon: Int, initial: Long, tail: String, art: Int = 0): Long {
+        val cv = ContentValues().apply { put("name", name); put("icon", icon); put("initial", initial); put("tail", tail); put("art", art) }
         return writableDatabase.insert("accounts", null, cv)
     }
 
     fun updateAccount(a: Account) {
-        val cv = ContentValues().apply { put("name", a.name); put("initial", a.initial); put("tail", a.tail) }
+        val cv = ContentValues().apply { put("name", a.name); put("initial", a.initial); put("tail", a.tail); put("art", a.art) }
         writableDatabase.update("accounts", cv, "id=?", arrayOf(a.id.toString()))
     }
 

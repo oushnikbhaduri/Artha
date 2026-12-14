@@ -64,7 +64,7 @@ object AppLock {
     const val PIN_LENGTH = 4
     private const val MAX_TRIES = 5
     private const val COOLDOWN_MS = 30_000L
-    private const val GRACE_MS = 30_000L
+    private const val GRACE_MS = 5 * 60_000L
 
     /** True while the lock screen is covering the app. */
     var locked by mutableStateOf(false)
@@ -112,7 +112,7 @@ object AppLock {
 
     fun onStop() { leftAt = System.currentTimeMillis() }
 
-    /** Locks again if the app was away for more than a short grace period (so pickers and permission pop-ups don't lock you out). */
+    /** Locks again only if the app was away for more than five minutes. */
     fun onStart(ctx: Context) {
         if (isSet(ctx) && leftAt > 0 && System.currentTimeMillis() - leftAt > GRACE_MS) locked = true
         leftAt = 0

@@ -6,6 +6,24 @@ All notable changes to Artha are recorded here. The format follows
 
 To publish a new version: change the number in `VERSION`, add a section below with the same number, and push.
 
+## [0.13.0] - 2026-12-14
+
+### Added
+- Accounts have their own colourful icons. Pick one when adding or editing an account, or let Artha choose from the name. They show in Accounts, in the balance picker and when choosing an account in Review.
+- Settings has "Send a test reminder", so you can check the notification works. If notifications are off it takes you to the right place.
+
+### Changed
+- Scan inbox now sits below your recent transactions.
+- The top of Home has more room: more space around the greeting, the menu button and the balance.
+- The app lock only asks for your PIN or fingerprint after the app has been away for 5 minutes.
+- Search in Transactions finds notes, categories and accounts, and stays pinned at the top while you scroll.
+- "When in the day" shows each time range under its bar: morning 5 am to 12 pm, afternoon 12 pm to 5 pm, evening 5 pm to 9 pm, night 9 pm to 5 am.
+- Profile no longer shows arrows on rows that do not open anything.
+- Marigold now reads "Bright and sunny", so it no longer repeats Maroon's "warm".
+
+### Fixed
+- The daily review reminder now appears at the chosen time even when nothing is waiting, asks for notification permission when you switch it on, and tells you if notifications are blocked.
+
 ## [0.12.0] - 2026-12-13
 
 ### Added

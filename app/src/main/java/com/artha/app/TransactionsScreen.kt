@@ -59,7 +59,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 fun TransactionsScreen(onEdit: (Rec) -> Unit) {
     val ctx = LocalContext.current
@@ -93,8 +93,11 @@ fun TransactionsScreen(onEdit: (Rec) -> Unit) {
     val cats = remember(catList) { catList.associateBy { it.id } }
     val from = if (custom) Dates.dayStart(rangeFrom) else Dates.monthStart(off)
     val to = if (custom) Dates.addDays(Dates.dayStart(rangeTo), 1) else Dates.monthStart(off + 1)
-    val recs = remember(v, from, to, query) { Store.db.records(from, to, query.trim()) }
+    val recs = remember(v, from, to) { Store.db.records(from, to) }
+    val q = query.trim().lowercase()
     val shown = recs.filter {
+        (q.isEmpty() || it.note.lowercase().contains(q) || cats[it.categoryId]?.name?.lowercase()?.contains(q) == true ||
+            accMap[it.accountId]?.name?.lowercase()?.contains(q) == true || accMap[it.toAccountId]?.name?.lowercase()?.contains(q) == true) &&
         (typeF == 0 || it.type == typeF) &&
             (accF == 0L || it.accountId == accF || it.toAccountId == accF) &&
             (catF == 0L || it.categoryId == catF)
@@ -141,11 +144,11 @@ fun TransactionsScreen(onEdit: (Rec) -> Unit) {
     ) {
         LazyColumn(
             Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = LocalBottomPad.current)
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 0.dp, bottom = LocalBottomPad.current)
         ) {
-            item(key = "search") {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.weight(1f)) { ArthaField(query, { query = it }, "Search notes") }
+            stickyHeader(key = "search") {
+                Row(Modifier.fillMaxWidth().background(c.bg).padding(top = 20.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.weight(1f)) { ArthaField(query, { query = it }, "Search") }
                     Spacer(Modifier.width(8.dp))
                     Box {
                         Box(

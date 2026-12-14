@@ -31,12 +31,12 @@ object Insights {
 
     fun biggest(recs: List<Rec>, n: Int): List<Rec> = recs.filter { it.type == EXPENSE }.sortedByDescending { it.amount }.take(n)
 
-    /** Spending per part of the day: morning 5-11, afternoon 11-16, evening 16-20, night 20-5. */
+    /** Spending per part of the day: morning 5-12, afternoon 12-17, evening 17-21, night 21-5. */
     fun timeOfDay(recs: List<Rec>, hourOf: (Long) -> Int): LongArray {
         val out = LongArray(4)
         recs.filter { it.type == EXPENSE }.forEach {
             val h = hourOf(it.time)
-            out[when (h) { in 5..10 -> 0; in 11..15 -> 1; in 16..19 -> 2; else -> 3 }] += it.amount
+            out[when (h) { in 5..11 -> 0; in 12..16 -> 1; in 17..20 -> 2; else -> 3 }] += it.amount
         }
         return out
     }

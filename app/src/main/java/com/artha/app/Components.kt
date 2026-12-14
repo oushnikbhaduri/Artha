@@ -370,7 +370,7 @@ fun EmptyState(title: String, subtitle: String, icon: Int, modifier: Modifier = 
 }
 
 @Composable
-fun InfoRow(label: String, value: String, onClick: () -> Unit, modifier: Modifier = Modifier, trailing: Int = Ic.ChevronRight) {
+fun InfoRow(label: String, value: String, onClick: () -> Unit, modifier: Modifier = Modifier, trailing: Int? = Ic.ChevronRight) {
     val c = Artha.c
     Row(
         modifier.fillMaxWidth().pressable(haptic = false, onClick = onClick).heightIn(min = 52.dp).padding(vertical = 8.dp),
@@ -379,8 +379,10 @@ fun InfoRow(label: String, value: String, onClick: () -> Unit, modifier: Modifie
         Text(label, style = ArthaType.body, color = c.ink600, modifier = Modifier.weight(1f))
         Text(value, style = ArthaType.bodyStrong, color = c.ink900, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1.4f, fill = false), textAlign = TextAlign.End)
-        Spacer(Modifier.width(6.dp))
-        Icon(painterResource(trailing), null, Modifier.size(18.dp), tint = c.ink400)
+        if (trailing != null) {
+            Spacer(Modifier.width(6.dp))
+            Icon(painterResource(trailing), null, Modifier.size(18.dp), tint = c.ink400)
+        }
     }
 }
 

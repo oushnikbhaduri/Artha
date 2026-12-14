@@ -54,7 +54,7 @@ import java.util.Locale
 // ------------------------------------------------------------------ small charts
 
 @Composable
-fun ValueBars(values: List<Long>, labels: List<String>, modifier: Modifier = Modifier, height: Dp = 100.dp, valueLabels: List<String>? = null) {
+fun ValueBars(values: List<Long>, labels: List<String>, modifier: Modifier = Modifier, height: Dp = 100.dp, valueLabels: List<String>? = null, subLabels: List<String>? = null) {
     val c = Artha.c
     val reduce = LocalReduceMotion.current
     val grow = remember(values) { Animatable(if (reduce) 1f else 0f) }
@@ -78,6 +78,11 @@ fun ValueBars(values: List<Long>, labels: List<String>, modifier: Modifier = Mod
         }
         Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
             labels.forEach { Text(it, Modifier.weight(1f), style = ArthaType.label, color = c.ink400, textAlign = TextAlign.Center, maxLines = 1) }
+        }
+        subLabels?.let { sl ->
+            Row(Modifier.fillMaxWidth().padding(top = 1.dp)) {
+                sl.forEach { Text(it, Modifier.weight(1f), style = ArthaType.overline, color = c.ink400, textAlign = TextAlign.Center, maxLines = 2) }
+            }
         }
         valueLabels?.let { vl ->
             Row(Modifier.fillMaxWidth().padding(top = 2.dp)) {
@@ -316,8 +321,10 @@ fun TimeOfDayCard(values: LongArray, modifier: Modifier = Modifier) {
     ArthaCard(modifier.fillMaxWidth(), padding = 20.dp) {
         SectionLabel("When in the day")
         Spacer(Modifier.height(14.dp))
-        ValueBars(values.toList(), listOf("Morning", "Afternoon", "Evening", "Night"))
-        Text("Morning from 5, afternoon from 11, evening from 4 pm, night from 8 pm.", style = ArthaType.label, color = c.ink400, modifier = Modifier.padding(top = 8.dp))
+        ValueBars(
+            values.toList(), listOf("Morning", "Afternoon", "Evening", "Night"),
+            subLabels = listOf("5 am to 12 pm", "12 pm to 5 pm", "5 pm to 9 pm", "9 pm to 5 am")
+        )
     }
 }
 

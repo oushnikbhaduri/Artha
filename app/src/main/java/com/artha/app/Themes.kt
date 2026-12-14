@@ -18,7 +18,7 @@ object Themes {
     val all = listOf(
         Seed("Maroon", "Warm and traditional", Color(0xFF8B0A0F), Color(0xFFE67E00)),
         Seed("Forest", "Calm and grounded", Color(0xFF1F5C3F), Color(0xFFE0B23F)),
-        Seed("Marigold", "Warm and cheerful", Color(0xFFB85C0F), Color(0xFF149E8F)),
+        Seed("Marigold", "Bright and sunny", Color(0xFFB85C0F), Color(0xFF149E8F)),
         Seed("Indigo", "Focused and serious", Color(0xFF3949AB), Color(0xFFFFB300)),
         Seed("Rose", "Soft and friendly", Color(0xFFA8446F), Color(0xFF3DBE9A)),
         Seed("Slate", "Neutral and professional", Color(0xFF455A64), Color(0xFFA6D820)),

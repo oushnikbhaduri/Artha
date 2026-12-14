@@ -81,7 +81,7 @@ fun HomeScreen(onReview: () -> Unit, onReports: () -> Unit, onProfile: () -> Uni
     val hidden = prefs.balanceHidden && !Store.revealed
 
     ScreenFrame(
-        headerMax = 176.dp, headerMin = 64.dp,
+        headerMax = 216.dp, headerMin = 64.dp,
         header = { p ->
             HomeHeader(
                 p, total, balLabel, hidden, { Store.revealed = !Store.revealed }, accounts,
@@ -91,8 +91,8 @@ fun HomeScreen(onReview: () -> Unit, onReports: () -> Unit, onProfile: () -> Uni
     ) {
         LazyColumn(
             Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 32.dp, bottom = LocalBottomPad.current),
-            verticalArrangement = Arrangement.spacedBy(28.dp)
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 36.dp, bottom = LocalBottomPad.current),
+            verticalArrangement = Arrangement.spacedBy(32.dp)
         ) {
             if (pending > 0) {
                 item(key = "banner") {
@@ -148,10 +148,6 @@ fun HomeScreen(onReview: () -> Unit, onReports: () -> Unit, onProfile: () -> Uni
             item(key = "recent-head") {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     SectionLabel("Recent", Modifier.weight(1f))
-                    ArthaButton("Scan inbox", {
-                        if (ctx.checkSelfPermission(android.Manifest.permission.READ_SMS) != android.content.pm.PackageManager.PERMISSION_GRANTED) toast(ctx, "Allow SMS access first (Settings)")
-                        else scanOpen = true
-                    }, style = BtnStyle.Text, icon = Ic.ScanLine)
                     ArthaButton("See all", onActivity, style = BtnStyle.Text)
                 }
             }
@@ -167,6 +163,12 @@ fun HomeScreen(onReview: () -> Unit, onReports: () -> Unit, onProfile: () -> Uni
                         }
                     }
                 }
+            }
+            item(key = "scan") {
+                ArthaButton("Scan inbox", {
+                    if (ctx.checkSelfPermission(android.Manifest.permission.READ_SMS) != android.content.pm.PackageManager.PERMISSION_GRANTED) toast(ctx, "Allow SMS access first (Settings)")
+                    else scanOpen = true
+                }, Modifier.fillMaxWidth(), style = BtnStyle.Secondary, icon = Ic.ScanLine)
             }
         }
     }
@@ -235,10 +237,10 @@ private fun HomeHeader(
     val density = LocalDensity.current
     val who = if (name.isBlank()) "Welcome" else name
 
-    Box(Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
-        Row(Modifier.fillMaxWidth().height(64.dp), verticalAlignment = Alignment.CenterVertically) {
+    Box(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
+        Row(Modifier.fillMaxWidth().height(72.dp), verticalAlignment = Alignment.CenterVertically) {
             CircleIconButton(Ic.Menu, "Menu", LocalOpenDrawer.current)
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(18.dp))
             Box(Modifier.weight(1f)) {
                 Column(Modifier.alpha(open)) {
                     val hour = remember { java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }
@@ -248,7 +250,9 @@ private fun HomeHeader(
                         Spacer(Modifier.width(6.dp))
                         Text(Dates.greeting(), style = ArthaType.label, color = Color.White.copy(alpha = 0.8f))
                     }
+                    Spacer(Modifier.height(3.dp))
                     Typewriter(who, ArthaType.title, Color.White)
+                    Spacer(Modifier.height(3.dp))
                     Text(
                         if (pending > 0) (if (pending == 1) "1 message waiting in Review" else "$pending messages waiting in Review")
                         else remember { java.text.SimpleDateFormat("EEEE, d MMMM", java.util.Locale.ENGLISH).format(java.util.Date()) },
@@ -264,7 +268,7 @@ private fun HomeHeader(
                 AvatarView(40.dp, name)
             }
         }
-        Column(Modifier.fillMaxWidth().padding(top = 72.dp).alpha(open)) {
+        Column(Modifier.fillMaxWidth().padding(top = 92.dp).alpha(open)) {
             Column(
                 Modifier.fillMaxWidth()
                     .graphicsLayer {
@@ -286,7 +290,7 @@ private fun HomeHeader(
                         )
                     }
                     .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(Radius.l))
-                    .padding(horizontal = 18.dp, vertical = 14.dp)
+                    .padding(horizontal = 20.dp, vertical = 18.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) {
@@ -297,7 +301,7 @@ private fun HomeHeader(
                         }
                         ArthaSelect(
                             menu, "Show balance of",
-                            listOf(SelItem(0L, "All accounts")) + accounts.map { SelItem(it.id, it.name) },
+                            listOf(SelItem(0L, "All accounts")) + accounts.map { a -> SelItem(a.id, a.name, { AccountTile(a, 36.dp) }) },
                             accounts.firstOrNull { it.name == label }?.id ?: 0L,
                             onPick = { menu = false; onPick(it) }, onClose = { menu = false }
                         )
@@ -318,12 +322,14 @@ private fun HomeHeader(
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun AccountDialog(acc: Account?, onClose: () -> Unit) {
     val ctx = LocalContext.current
     var name by remember { mutableStateOf(acc?.name ?: "") }
     var initial by remember { mutableStateOf(if (acc != null) Money.plain(acc.initial) else "") }
     var tail by remember { mutableStateOf(acc?.tail ?: "") }
+    var art by remember { mutableStateOf(acc?.art ?: 0) }
     AlertDialog(
         onDismissRequest = onClose,
         containerColor = Artha.c.surfaceRaised,
@@ -337,6 +343,19 @@ fun AccountDialog(acc: Account?, onClose: () -> Unit) {
                     tail, { tail = it.filter { ch -> ch.isDigit() }.take(4) }, "Last 4 digits in bank SMS (optional)",
                     keyboardType = KeyboardType.Number
                 )
+                Text("Icon", style = ArthaType.label, color = Artha.c.ink400)
+                androidx.compose.foundation.layout.FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    (1..AccountArt.count).forEach { i ->
+                        val on = (if (art == 0) AccountArt.guess(name) else art) == i
+                        Box(
+                            Modifier.clip(RoundedCornerShape(Radius.m))
+                                .border(if (on) 2.dp else 0.dp, if (on) Artha.c.forest500 else Color.Transparent, RoundedCornerShape(Radius.m))
+                                .pressable(haptic = false, onClick = { art = i })
+                        ) { AccountTile(i, 44.dp) }
+                    }
+                }
             }
         },
         confirmButton = {
@@ -345,8 +364,8 @@ fun AccountDialog(acc: Account?, onClose: () -> Unit) {
                     toast(ctx, "Give the account a name")
                 } else {
                     val init = Money.parse(initial) ?: 0L
-                    if (acc == null) Store.db.addAccount(name.trim(), 325, init, tail)
-                    else Store.db.updateAccount(acc.copy(name = name.trim(), initial = init, tail = tail))
+                    if (acc == null) Store.db.addAccount(name.trim(), 325, init, tail, art)
+                    else Store.db.updateAccount(acc.copy(name = name.trim(), initial = init, tail = tail, art = art))
                     Store.bump()
                     onClose()
                 }

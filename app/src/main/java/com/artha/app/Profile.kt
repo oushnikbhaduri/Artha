@@ -163,11 +163,11 @@ fun ProfileScreen(onClose: () -> Unit) {
             }
             item {
                 GroupCard("Your Artha") {
-                    InfoRow("Transactions", all.size.toString(), onClick = {})
+                    InfoRow("Transactions", all.size.toString(), onClick = {}, trailing = null)
                     Divider()
-                    InfoRow("Accounts", accounts.size.toString(), onClick = {})
+                    InfoRow("Accounts", accounts.size.toString(), onClick = {}, trailing = null)
                     Divider()
-                    InfoRow("Tracking since", all.minOfOrNull { it.time }?.let { Dates.day(it) } ?: "Your first entry", onClick = {})
+                    InfoRow("Tracking since", all.minOfOrNull { it.time }?.let { Dates.day(it) } ?: "Your first entry", onClick = {}, trailing = null)
                 }
             }
             item {

@@ -284,7 +284,7 @@ private fun ReviewCard(
                 Icon(painterResource(Ic.ChevronDown), null, Modifier.size(18.dp), tint = c.ink400)
             }
             ArthaSelect(
-                accMenu, "Account", accounts.map { SelItem(it.id, it.name) }, d.accId.takeIf { it != 0L },
+                accMenu, "Account", accounts.map { a -> SelItem(a.id, a.name, { AccountTile(a, 36.dp) }) }, d.accId.takeIf { it != 0L },
                 onPick = { accMenu = false; d.accId = it }, onClose = { accMenu = false }
             )
         }

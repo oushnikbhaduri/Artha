@@ -6,6 +6,13 @@ All notable changes to Artha are recorded here. The format follows
 
 To publish a new version: change the number in `VERSION`, add a section below with the same number, and push.
 
+## [0.13.1] - 2026-12-18
+
+### Changed
+- Review cards now show just two buttons: Approve, tinted green, and Discard, tinted red. Skip is gone.
+- Discard asks "Are you sure?" first, then removes the message from Review for good.
+- The "Not a transaction" button inside the card's details is removed, since Discard does the same job.
+
 ## [0.13.0] - 2026-12-14
 
 ### Added

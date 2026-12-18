@@ -239,6 +239,7 @@ private fun ReviewCard(
     val amountColor = if (d.type == EXPENSE) c.spend else c.income
     val needsAccount = d.accId == 0L
     var accMenu by remember { mutableStateOf(false) }
+    var confirmDiscard by remember { mutableStateOf(false) }
     val catName = cats.firstOrNull { it.id == d.catId }?.name
 
     Column(
@@ -292,12 +293,35 @@ private fun ReviewCard(
         if (d.expanded) ReviewEditor(p, d, cats)
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            ArthaButton("Approve", {
+            ReviewAction("Approve", Ic.Check, c.income, Modifier.weight(1f)) {
                 if (needsAccount) Haptics.reject(view) else Haptics.confirm(view)
                 onApprove()
-            }, Modifier.weight(1f), icon = Ic.Check)
-            if (canSkip) ArthaButton("Skip", { Haptics.tick(view); onSkip() }, style = BtnStyle.Secondary)
+            }
+            ReviewAction("Discard", Ic.X, c.spend, Modifier.weight(1f)) { Haptics.tick(view); confirmDiscard = true }
         }
+    }
+    if (confirmDiscard) {
+        ConfirmDialog(
+            "Discard this message?", "It isn't a transaction, so it won't be added and won't come back.", "Discard",
+            onConfirm = { confirmDiscard = false; Haptics.reject(view); onDismiss() }, onDismiss = { confirmDiscard = false }
+        )
+    }
+}
+
+/** A soft tinted button: a drop of green for approve, red for discard. */
+@Composable
+private fun ReviewAction(text: String, icon: Int, tone: androidx.compose.ui.graphics.Color, modifier: Modifier, onClick: () -> Unit) {
+    val c = Artha.c
+    val shape = RoundedCornerShape(Radius.m)
+    Row(
+        modifier.pressable(onClick = onClick).height(52.dp).clip(shape)
+            .background(tone.copy(alpha = if (c.dark) 0.20f else 0.13f))
+            .border(1.dp, tone.copy(alpha = 0.40f), shape),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center
+    ) {
+        Icon(painterResource(icon), null, Modifier.size(20.dp), tint = tone)
+        Spacer(Modifier.width(8.dp))
+        Text(text, style = ArthaType.bodyStrong, color = tone, maxLines = 1)
     }
 }
 
@@ -365,8 +389,6 @@ private fun ReviewEditor(p: Pending, d: Draft, cats: List<Category>) {
                 modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.s)).background(c.sage50).padding(12.dp)
             )
         }
-        val view = LocalView.current
-        ArthaButton("Not a transaction", { Haptics.reject(view); Store.db.setPendingStatus(p.id, 2); Store.bump() }, style = BtnStyle.Text)
     }
     if (newCat) NewCategoryDialog(d.type, onClose = { newCat = false }, onCreated = { d.catId = it })
 }

@@ -74,6 +74,21 @@ fun SettingsScreen(onClose: () -> Unit) {
             withContext(Dispatchers.Main) { toast(ctx, msg); Store.bump() }
         }
     }
+    val statementLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) scope.launch(Dispatchers.IO) {
+            var draft: StmtDraft? = null
+            val msg = try {
+                val bytes = ctx.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
+                val rows = Statement.read(bytes)
+                if (rows.isEmpty()) "That file looks empty" else { draft = StmtDraft(uri.lastPathSegment?.substringAfterLast('/') ?: "Statement", rows); "" }
+            } catch (e: Statement.Unsupported) {
+                e.message ?: "Can't read that file"
+            } catch (e: Exception) {
+                "Couldn't read that file"
+            }
+            withContext(Dispatchers.Main) { if (msg.isNotEmpty()) toast(ctx, msg) else Store.statement = draft }
+        }
+    }
     val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri: Uri? ->
         if (uri != null) scope.launch(Dispatchers.IO) {
             val msg = try {
@@ -228,6 +243,8 @@ fun SettingsScreen(onClose: () -> Unit) {
             }
             item {
                 GroupCard("Your data") {
+                    InfoRow("Import statement", "CSV or Excel", onClick = { statementLauncher.launch(arrayOf("*/*")) }, trailing = Ic.Download)
+                    Divider()
                     InfoRow("Import backup", ".mbak", onClick = { importLauncher.launch(arrayOf("*/*")) }, trailing = Ic.Download)
                     Divider()
                     InfoRow("Export backup", ".mbak", onClick = { exportLauncher.launch("Artha_Backup.mbak") }, trailing = Ic.Upload)

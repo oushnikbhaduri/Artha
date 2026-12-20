@@ -6,6 +6,15 @@ All notable changes to Artha are recorded here. The format follows
 
 To publish a new version: change the number in `VERSION`, add a section below with the same number, and push.
 
+## [0.16.0] - 2026-12-21
+
+### Added
+- Import a bank statement. In Settings, choose Import statement and pick the CSV or Excel (.xlsx) file from your bank app.
+  - Artha finds the columns by itself (date, description, money out, money in, balance, reference). If it can't, you choose them once and it remembers the layout for that account.
+  - You choose which account the statement belongs to.
+  - Transactions already in Artha, from SMS or an earlier import, are left out. The rest go to Review so you can check them first.
+  - PDF statements can't be read. Download Excel or CSV from your bank app instead.
+
 ## [0.15.0] - 2026-12-21
 
 ### Added

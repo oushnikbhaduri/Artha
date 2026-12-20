@@ -27,10 +27,12 @@ data class Rec(
 )
 data class Pending(
     val id: Long, val sender: String, val body: String, val received: Long, val amount: Long,
-    val debit: Boolean, val payee: String, val ref: String, val tail: String, val balance: Long
+    val debit: Boolean, val payee: String, val ref: String, val tail: String, val balance: Long,
+    /** Set when the account is already known, as for rows from an imported statement; 0 for SMS. */
+    val accountId: Long = 0
 )
 
-class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "artha.db", null, 3) {
+class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "artha.db", null, 4) {
     companion object {
         @Volatile private var inst: Db? = null
         fun get(ctx: Context): Db = inst ?: synchronized(this) {
@@ -51,7 +53,7 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "artha.db", n
         d.execSQL("CREATE INDEX idx_rec_time ON records(time)")
         d.execSQL("CREATE INDEX idx_rec_ref ON records(ref)")
         d.execSQL("CREATE TABLE budgets(category_id INTEGER PRIMARY KEY, lim INTEGER NOT NULL)")
-        d.execSQL("CREATE TABLE pending(id INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT UNIQUE NOT NULL, sender TEXT, body TEXT, received INTEGER, amount INTEGER, debit INTEGER, payee TEXT, ref TEXT, tail TEXT, balance INTEGER, status INTEGER NOT NULL DEFAULT 0)")
+        d.execSQL("CREATE TABLE pending(id INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT UNIQUE NOT NULL, sender TEXT, body TEXT, received INTEGER, amount INTEGER, debit INTEGER, payee TEXT, ref TEXT, tail TEXT, balance INTEGER, account_id INTEGER NOT NULL DEFAULT 0, status INTEGER NOT NULL DEFAULT 0)")
         d.execSQL("CREATE TABLE rules(key TEXT NOT NULL, type INTEGER NOT NULL, category_id INTEGER NOT NULL, PRIMARY KEY(key, type))")
         d.execSQL("INSERT INTO accounts(name, icon) VALUES('Cash', 301)")
         for (n in DEFAULT_EXPENSE) d.execSQL("INSERT INTO categories(name, type) VALUES(?, ?)", arrayOf(n, EXPENSE))
@@ -65,6 +67,7 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "artha.db", n
             d.execSQL("ALTER TABLE categories ADD COLUMN note TEXT NOT NULL DEFAULT ''")
         }
         if (o < 3) d.execSQL("ALTER TABLE accounts ADD COLUMN art INTEGER NOT NULL DEFAULT 0")
+        if (o < 4) d.execSQL("ALTER TABLE pending ADD COLUMN account_id INTEGER NOT NULL DEFAULT 0")
     }
 
     private fun <T> q(sql: String, args: Array<String> = emptyArray(), f: (Cursor) -> T): List<T> {
@@ -286,15 +289,15 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "artha.db", n
         val cv = ContentValues().apply {
             put("hash", hash); put("sender", p.sender); put("body", p.body); put("received", p.received)
             put("amount", p.amount); put("debit", if (p.debit) 1 else 0); put("payee", p.payee)
-            put("ref", p.ref); put("tail", p.tail); put("balance", p.balance)
+            put("ref", p.ref); put("tail", p.tail); put("balance", p.balance); put("account_id", p.accountId)
         }
         return writableDatabase.insertWithOnConflict("pending", null, cv, SQLiteDatabase.CONFLICT_IGNORE) != -1L
     }
 
     fun pendingList(): List<Pending> =
-        q("SELECT id,sender,body,received,amount,debit,payee,ref,tail,balance FROM pending WHERE status=0 ORDER BY received") {
+        q("SELECT id,sender,body,received,amount,debit,payee,ref,tail,balance,account_id FROM pending WHERE status=0 ORDER BY received") {
             Pending(it.getLong(0), it.getString(1) ?: "", it.getString(2) ?: "", it.getLong(3), it.getLong(4),
-                it.getInt(5) == 1, it.getString(6) ?: "", it.getString(7) ?: "", it.getString(8) ?: "", it.getLong(9))
+                it.getInt(5) == 1, it.getString(6) ?: "", it.getString(7) ?: "", it.getString(8) ?: "", it.getLong(9), it.getLong(10))
         }
 
     fun pendingCount(): Int = q("SELECT COUNT(*) FROM pending WHERE status=0") { it.getInt(0) }[0]

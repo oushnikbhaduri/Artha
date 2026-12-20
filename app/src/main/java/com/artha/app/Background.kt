@@ -32,6 +32,10 @@ class Prefs(ctx: Context) {
     var minute: Int
         get() = sp.getInt("min", 30)
         set(v) = sp.edit().putInt("min", v).apply()
+    /** The column layout last used for an account's statements, as [StmtLayout.encode] text. */
+    fun statementLayout(accountId: Long): String = sp.getString("stmt_$accountId", "") ?: ""
+    fun setStatementLayout(accountId: Long, v: String) = sp.edit().putString("stmt_$accountId", v).apply()
+
     var defaultAccount: Long
         get() = sp.getLong("defAcc", 0L)
         set(v) = sp.edit().putLong("defAcc", v).apply()

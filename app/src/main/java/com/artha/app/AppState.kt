@@ -25,6 +25,8 @@ object Store {
     lateinit var db: Db
     var version by mutableIntStateOf(0)
     var requestTab by mutableIntStateOf(-1)
+    /** A statement file that was just opened and is being matched up, or null. */
+    var statement by mutableStateOf<StmtDraft?>(null)
     var themeId by mutableIntStateOf(0)
     var colorMode by mutableIntStateOf(0)
     /** Keys of list items that already played their entrance animation. */

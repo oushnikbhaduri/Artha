@@ -67,6 +67,7 @@ object Suggest {
 
     /** Account whose "SMS digits" match the SMS exactly, otherwise 0: the person has to choose. */
     fun account(p: Pending, accounts: List<Account>): Long {
+        if (p.accountId > 0 && accounts.any { it.id == p.accountId }) return p.accountId
         if (p.tail.isNotEmpty()) {
             accounts.firstOrNull { it.tail.isNotEmpty() && it.tail.takeLast(4) == p.tail }?.let { return it.id }
         }

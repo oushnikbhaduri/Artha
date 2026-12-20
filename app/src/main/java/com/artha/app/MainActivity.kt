@@ -190,6 +190,11 @@ fun ArthaApp() {
                         Overlay(dest == Dest.Categories && editor == null) { CategoriesScreen(onClose = { dest = null }) }
                         Overlay(dest == Dest.Profile && editor == null) { ProfileScreen(onClose = { dest = null }) }
                         Overlay(dest == Dest.Appearance && editor == null) { AppearanceScreen(onClose = { dest = null }) }
+                        Overlay(Store.statement != null && editor == null) {
+                            Store.statement?.let { d ->
+                                StatementScreen(d, onClose = { Store.statement = null }, onReview = { Store.statement = null; dest = null; tab = 1 })
+                            }
+                        }
                         editor?.let { rec ->
                             Overlay(true) { EditorScreen(rec, onClose = { editor = null }) }
                         }

@@ -6,6 +6,11 @@ All notable changes to Artha are recorded here. The format follows
 
 To publish a new version: change the number in `VERSION`, add a section below with the same number, and push.
 
+## [0.14.0] - 2026-12-20
+
+### Changed
+- A new Artha logo: a sprout growing from a maroon and gold bowl under a golden arc. It is the launcher icon (on a cream background) and the logo on the welcome screen and in the README.
+
 ## [0.13.1] - 2026-12-18
 
 ### Changed

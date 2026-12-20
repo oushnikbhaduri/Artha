@@ -192,6 +192,7 @@ fun ArthaApp() {
                         Overlay(dest == Dest.Profile && editor == null) { ProfileScreen(onClose = { dest = null }) }
                         Overlay(dest == Dest.Recurring && editor == null) { RecurringScreen(onClose = { dest = null }) }
                         Overlay(dest == Dest.Goals && editor == null) { GoalsScreen(onClose = { dest = null }) }
+                        Overlay(dest == Dest.People && editor == null) { PeopleScreen(onClose = { dest = null }) }
                         Overlay(dest == Dest.Appearance && editor == null) { AppearanceScreen(onClose = { dest = null }) }
                         Overlay(Store.statement != null && editor == null) {
                             Store.statement?.let { d ->

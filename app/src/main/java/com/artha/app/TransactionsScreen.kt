@@ -165,6 +165,14 @@ fun TransactionsScreen(onEdit: (Rec) -> Unit) {
                     }
                 }
             }
+            val monthTags = Tags.top(recs, 10)
+            if (monthTags.isNotEmpty()) {
+                item(key = "tags") {
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(top = 4.dp, bottom = 4.dp)) {
+                        items(monthTags) { t -> ArthaChip(t, query.trim().equals(t, ignoreCase = true), { query = if (query.trim().equals(t, ignoreCase = true)) "" else t }, icon = Ic.Tag) }
+                    }
+                }
+            }
             if (active > 0) {
                 item(key = "chips") {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PaddingValues(top = 12.dp)) {

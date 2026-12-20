@@ -6,6 +6,15 @@ All notable changes to Artha are recorded here. The format follows
 
 To publish a new version: change the number in `VERSION`, add a section below with the same number, and push.
 
+## [0.18.0] - 2026-12-21
+
+### Added
+- People (menu, People): note money you lent or borrowed, see who owes what, and record partial payments as they come back. It only keeps count and never changes your transactions.
+- Split a bill: enter the total and who shared it, and everyone's share is added to People.
+- Tags: type #trip, #office or any #word in a note. Tag chips on the Transactions tab filter by tag with one tap, and the editor suggests your most used tags.
+- Bill photos: attach a photo of a bill to a transaction. It is shrunk and kept only on this phone.
+- Statement and SMS notes can carry tags too, since tags live in the note.
+
 ## [0.17.1] - 2026-12-21
 
 ### Added

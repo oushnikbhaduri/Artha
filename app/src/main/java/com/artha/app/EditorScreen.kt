@@ -17,7 +17,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -69,6 +73,13 @@ fun EditorScreen(rec: Rec, onClose: () -> Unit) {
     var newCat by remember { mutableStateOf(false) }
     var calc by remember { mutableStateOf(false) }
     var catMenu by remember { mutableStateOf(false) }
+    var photo by remember { mutableStateOf(if (rec.id != 0L) Bills.load(ctx, rec.id) else null) }
+    var photoChanged by remember { mutableStateOf(false) }
+    var bigPhoto by remember { mutableStateOf(false) }
+    val tagIdeas = remember { Tags.top(Store.db.allRecords(), 8, all = true) }
+    val pickPhoto = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.GetContent()
+    ) { uri -> if (uri != null) Bills.read(ctx, uri)?.let { photo = it; photoChanged = true } else Unit }
     var confirmDelete by remember { mutableStateOf(false) }
     val color = when (type) { EXPENSE -> c.spend; INCOME -> c.income; else -> c.accent }
 
@@ -90,7 +101,15 @@ fun EditorScreen(rec: Rec, onClose: () -> Unit) {
                 )
                 CircleIconButton(Ic.Calculator, "Calculator", { calc = true }, onDark = false)
             }
-            ArthaField(note, { note = it.take(80) }, "Note")
+            ArthaField(note, { note = it.take(80) }, "Note", supporting = "Add #tags like #trip to group things together")
+            if (tagIdeas.isNotEmpty()) {
+                Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    tagIdeas.forEach { t ->
+                        val on = Tags.of(note).contains(t)
+                        ArthaChip(t, on, { note = (if (on) note.replace(t, "", ignoreCase = true).replace("  ", " ").trim() else "${note.trim()} $t".trim()).take(80) }, icon = Ic.Tag)
+                    }
+                }
+            }
             ArthaCard(padding = 16.dp) {
                 if (type != TRANSFER) {
                     Box {
@@ -124,6 +143,23 @@ fun EditorScreen(rec: Rec, onClose: () -> Unit) {
                 Divider()
                 InfoRow("Time", Dates.time(time), onClick = { pickTime(ctx, time) { time = it } })
             }
+            ArthaCard(padding = 16.dp) {
+                Text("Bill photo", style = ArthaType.bodyStrong, color = c.ink900)
+                Text("Kept on this phone only.", style = ArthaType.label, color = c.ink400)
+                photo?.let { bmp ->
+                    Spacer(Modifier.height(10.dp))
+                    androidx.compose.foundation.Image(
+                        bmp.asImageBitmap(), "Bill photo",
+                        Modifier.fillMaxWidth().height(160.dp).clip(RoundedCornerShape(Radius.m)).pressable(onClick = { bigPhoto = true }),
+                        contentScale = androidx.compose.ui.layout.ContentScale.Crop
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ArthaButton(if (photo == null) "Add a photo" else "Replace", { pickPhoto.launch("image/*") }, style = BtnStyle.Secondary, icon = Ic.Camera)
+                    if (photo != null) ArthaButton("Remove", { photo = null; photoChanged = true }, style = BtnStyle.Text, icon = Ic.Trash2)
+                }
+            }
             ArthaButton("Save", {
                 val a = Money.parse(amount)
                 when {
@@ -131,12 +167,13 @@ fun EditorScreen(rec: Rec, onClose: () -> Unit) {
                     accId == 0L -> toast(ctx, "Pick an account")
                     type == TRANSFER && (toId == 0L || toId == accId) -> toast(ctx, "Choose two different accounts")
                     else -> {
-                        Store.db.saveRecord(
+                        val savedId = Store.db.saveRecord(
                             rec.copy(
                                 time = time, type = type, amount = a, note = note.trim(), accountId = accId,
                                 categoryId = if (type == TRANSFER) 0L else catId, toAccountId = if (type == TRANSFER) toId else 0L
                             )
                         )
+                        if (photoChanged) { val pb = photo; if (pb != null) Bills.write(ctx, savedId, pb) else Bills.delete(ctx, savedId) }
                         if (type != TRANSFER && catId > 0) {
                             val key = Suggest.keyFromNote(note)
                             if (key.length >= 4) Store.db.learn(key, type, catId)
@@ -151,6 +188,14 @@ fun EditorScreen(rec: Rec, onClose: () -> Unit) {
                 ArthaButton("Delete transaction", { confirmDelete = true }, Modifier.fillMaxWidth(), style = BtnStyle.Destructive, icon = Ic.Trash2)
             }
             Spacer(Modifier.height(24.dp))
+        }
+    }
+    if (bigPhoto) photo?.let { bmp ->
+        androidx.compose.ui.window.Dialog(onDismissRequest = { bigPhoto = false }) {
+            androidx.compose.foundation.Image(
+                bmp.asImageBitmap(), "Bill photo", Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.m)).pressable(onClick = { bigPhoto = false }),
+                contentScale = androidx.compose.ui.layout.ContentScale.Fit
+            )
         }
     }
     if (calc) CalculatorDialog(amount, onUse = { amount = it; calc = false }, onClose = { calc = false })

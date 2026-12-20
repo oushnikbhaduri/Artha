@@ -35,7 +35,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 
 /** Full-screen pages opened from the menu. */
-enum class Dest { Accounts, Categories, Recurring, Goals, Appearance, Profile, Settings }
+enum class Dest { Accounts, Categories, Recurring, Goals, People, Appearance, Profile, Settings }
 
 @Composable
 fun ArthaDrawer(onOpen: (Dest) -> Unit, onFeedback: () -> Unit, onCheckUpdate: () -> Unit) {
@@ -70,6 +70,7 @@ fun ArthaDrawer(onOpen: (Dest) -> Unit, onFeedback: () -> Unit, onCheckUpdate: (
             DrawerItem(Ic.Wallet, "Accounts", onClick = { onOpen(Dest.Accounts) })
             DrawerItem(Ic.Tags, "Categories", onClick = { onOpen(Dest.Categories) })
             DrawerItem(Ic.Repeat, "Recurring", onClick = { onOpen(Dest.Recurring) })
+            DrawerItem(Ic.Users, "People", sub = "Lent and borrowed", onClick = { onOpen(Dest.People) })
             DrawerItem(Ic.PiggyBank, "Savings goals", onClick = { onOpen(Dest.Goals) })
             DrawerItem(Ic.Palette, "Appearance", sub = if (Store.themeId == 0) "Auto" else Themes.all[Store.themeId - 1].name, onClick = { onOpen(Dest.Appearance) })
             DrawerItem(Ic.MessageSquareHeart, "Feedback", tag = "Coming soon", onClick = onFeedback)

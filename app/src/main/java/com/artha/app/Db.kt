@@ -33,6 +33,9 @@ data class Recurring(
 /** Money being put aside for something. [due] is 0 when there is no deadline. */
 data class Goal(val id: Long, val name: String, val target: Long, val saved: Long, val due: Long)
 private const val RECURRING_SQL = "CREATE TABLE recurring(id INTEGER PRIMARY KEY AUTOINCREMENT, type INTEGER NOT NULL, amount INTEGER NOT NULL, account_id INTEGER NOT NULL, category_id INTEGER NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT '', freq INTEGER NOT NULL, next_due INTEGER NOT NULL, auto INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1)"
+/** Money lent to or borrowed from someone. [dir] 1 = they owe you, 2 = you owe them. [paid] is what has been settled so far. */
+data class Loan(val id: Long, val person: String, val dir: Int, val amount: Long, val paid: Long, val note: String, val time: Long)
+private const val LOANS_SQL = "CREATE TABLE loans(id INTEGER PRIMARY KEY AUTOINCREMENT, person TEXT NOT NULL, dir INTEGER NOT NULL, amount INTEGER NOT NULL, paid INTEGER NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT '', time INTEGER NOT NULL)"
 private const val GOALS_SQL = "CREATE TABLE goals(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, target INTEGER NOT NULL, saved INTEGER NOT NULL DEFAULT 0, due INTEGER NOT NULL DEFAULT 0)"
 data class Pending(
     val id: Long, val sender: String, val body: String, val received: Long, val amount: Long,
@@ -41,7 +44,8 @@ data class Pending(
     val accountId: Long = 0
 )
 
-class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "artha.db", null, 5) {
+class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "artha.db", null, 6) {
+    private val appCtx: Context = ctx.applicationContext
     companion object {
         @Volatile private var inst: Db? = null
         fun get(ctx: Context): Db = inst ?: synchronized(this) {
@@ -65,6 +69,7 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "artha.db", n
         d.execSQL("CREATE TABLE pending(id INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT UNIQUE NOT NULL, sender TEXT, body TEXT, received INTEGER, amount INTEGER, debit INTEGER, payee TEXT, ref TEXT, tail TEXT, balance INTEGER, account_id INTEGER NOT NULL DEFAULT 0, status INTEGER NOT NULL DEFAULT 0)")
         d.execSQL(RECURRING_SQL)
         d.execSQL(GOALS_SQL)
+        d.execSQL(LOANS_SQL)
         d.execSQL("CREATE TABLE rules(key TEXT NOT NULL, type INTEGER NOT NULL, category_id INTEGER NOT NULL, PRIMARY KEY(key, type))")
         d.execSQL("INSERT INTO accounts(name, icon) VALUES('Cash', 301)")
         for (n in DEFAULT_EXPENSE) d.execSQL("INSERT INTO categories(name, type) VALUES(?, ?)", arrayOf(n, EXPENSE))
@@ -80,6 +85,7 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "artha.db", n
         if (o < 3) d.execSQL("ALTER TABLE accounts ADD COLUMN art INTEGER NOT NULL DEFAULT 0")
         if (o < 4) d.execSQL("ALTER TABLE pending ADD COLUMN account_id INTEGER NOT NULL DEFAULT 0")
         if (o < 5) { d.execSQL(RECURRING_SQL); d.execSQL(GOALS_SQL) }
+        if (o < 6) d.execSQL(LOANS_SQL)
     }
 
     private fun <T> q(sql: String, args: Array<String> = emptyArray(), f: (Cursor) -> T): List<T> {
@@ -265,6 +271,7 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "artha.db", n
 
     fun deleteRecord(id: Long) {
         writableDatabase.delete("records", "id=?", arrayOf(id.toString()))
+        Bills.delete(appCtx, id)
     }
 
     /** Pair(income, expense) in paise. */
@@ -323,6 +330,29 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "artha.db", n
 
     fun deleteRecurring(id: Long) {
         writableDatabase.delete("recurring", "id=?", arrayOf(id.toString()))
+    }
+
+    fun loans(): List<Loan> =
+        q("SELECT id,person,dir,amount,paid,note,time FROM loans ORDER BY time DESC, id DESC") {
+            Loan(it.getLong(0), it.getString(1) ?: "", it.getInt(2), it.getLong(3), it.getLong(4), it.getString(5) ?: "", it.getLong(6))
+        }
+
+    fun saveLoan(l: Loan) {
+        val cv = ContentValues().apply {
+            put("person", l.person); put("dir", l.dir); put("amount", l.amount)
+            put("paid", l.paid.coerceIn(0, l.amount)); put("note", l.note); put("time", l.time)
+        }
+        if (l.id == 0L) writableDatabase.insert("loans", null, cv)
+        else writableDatabase.update("loans", cv, "id=?", arrayOf(l.id.toString()))
+    }
+
+    /** Records [delta] more settled on a loan, never beyond the amount or below zero. */
+    fun payLoan(id: Long, delta: Long) {
+        writableDatabase.execSQL("UPDATE loans SET paid = MIN(amount, MAX(0, paid + ?)) WHERE id=?", arrayOf<Any>(delta, id))
+    }
+
+    fun deleteLoan(id: Long) {
+        writableDatabase.delete("loans", "id=?", arrayOf(id.toString()))
     }
 
     fun goals(): List<Goal> =

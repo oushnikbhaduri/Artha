@@ -23,6 +23,7 @@ import java.util.Locale
 /** App-wide handle to the database plus counters that screens watch to reload after changes. */
 object Store {
     lateinit var db: Db
+    private lateinit var app: Context
     var version by mutableIntStateOf(0)
     var requestTab by mutableIntStateOf(-1)
     /** A statement file that was just opened and is being matched up, or null. */
@@ -37,6 +38,7 @@ object Store {
     var requestAccountFilter by mutableLongStateOf(0L)
 
     fun init(ctx: Context) {
+        app = ctx.applicationContext
         db = Db.get(ctx)
         themeId = Prefs(ctx).themeId
         colorMode = Prefs(ctx).colorMode
@@ -45,6 +47,7 @@ object Store {
 
     fun bump() {
         CategoryStyle.refresh(db.categories())
+        runCatching { BudgetAlerts.check(app) }
         version++
     }
 }

@@ -396,7 +396,10 @@ fun AnalysisScreen() {
                                 MoneyText(lim, ArthaType.label, c.ink600)
                             }
                             Spacer(Modifier.height(6.dp))
-                            ProgressLine(f, fill = if (f < 0.8f) c.forest500 else if (f < 1f) c.warn else c.spend, height = 8.dp)
+                            ProgressLine(
+                                f, Modifier.then(if (f >= 0.8f) Modifier.breathe(0.015f, 1300) else Modifier),
+                                fill = if (f < 0.8f) c.forest500 else if (f < 1f) c.warn else c.spend, height = 8.dp
+                            )
                         }
                     }
                 }

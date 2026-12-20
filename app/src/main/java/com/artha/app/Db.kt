@@ -25,6 +25,15 @@ data class Rec(
     val amount: Long = 0, val note: String = "", val accountId: Long = 0,
     val categoryId: Long = 0, val toAccountId: Long = 0, val ref: String = ""
 )
+/** A payment that repeats ([freq]: 0 daily, 1 weekly, 2 monthly, 3 yearly). [auto] adds it by itself; otherwise it waits in Review. */
+data class Recurring(
+    val id: Long, val type: Int, val amount: Long, val accountId: Long, val categoryId: Long, val note: String,
+    val freq: Int, val nextDue: Long, val auto: Boolean, val active: Boolean
+)
+/** Money being put aside for something. [due] is 0 when there is no deadline. */
+data class Goal(val id: Long, val name: String, val target: Long, val saved: Long, val due: Long)
+private const val RECURRING_SQL = "CREATE TABLE recurring(id INTEGER PRIMARY KEY AUTOINCREMENT, type INTEGER NOT NULL, amount INTEGER NOT NULL, account_id INTEGER NOT NULL, category_id INTEGER NOT NULL DEFAULT 0, note TEXT NOT NULL DEFAULT '', freq INTEGER NOT NULL, next_due INTEGER NOT NULL, auto INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1)"
+private const val GOALS_SQL = "CREATE TABLE goals(id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, target INTEGER NOT NULL, saved INTEGER NOT NULL DEFAULT 0, due INTEGER NOT NULL DEFAULT 0)"
 data class Pending(
     val id: Long, val sender: String, val body: String, val received: Long, val amount: Long,
     val debit: Boolean, val payee: String, val ref: String, val tail: String, val balance: Long,
@@ -32,7 +41,7 @@ data class Pending(
     val accountId: Long = 0
 )
 
-class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "artha.db", null, 4) {
+class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "artha.db", null, 5) {
     companion object {
         @Volatile private var inst: Db? = null
         fun get(ctx: Context): Db = inst ?: synchronized(this) {
@@ -54,6 +63,8 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "artha.db", n
         d.execSQL("CREATE INDEX idx_rec_ref ON records(ref)")
         d.execSQL("CREATE TABLE budgets(category_id INTEGER PRIMARY KEY, lim INTEGER NOT NULL)")
         d.execSQL("CREATE TABLE pending(id INTEGER PRIMARY KEY AUTOINCREMENT, hash TEXT UNIQUE NOT NULL, sender TEXT, body TEXT, received INTEGER, amount INTEGER, debit INTEGER, payee TEXT, ref TEXT, tail TEXT, balance INTEGER, account_id INTEGER NOT NULL DEFAULT 0, status INTEGER NOT NULL DEFAULT 0)")
+        d.execSQL(RECURRING_SQL)
+        d.execSQL(GOALS_SQL)
         d.execSQL("CREATE TABLE rules(key TEXT NOT NULL, type INTEGER NOT NULL, category_id INTEGER NOT NULL, PRIMARY KEY(key, type))")
         d.execSQL("INSERT INTO accounts(name, icon) VALUES('Cash', 301)")
         for (n in DEFAULT_EXPENSE) d.execSQL("INSERT INTO categories(name, type) VALUES(?, ?)", arrayOf(n, EXPENSE))
@@ -68,6 +79,7 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "artha.db", n
         }
         if (o < 3) d.execSQL("ALTER TABLE accounts ADD COLUMN art INTEGER NOT NULL DEFAULT 0")
         if (o < 4) d.execSQL("ALTER TABLE pending ADD COLUMN account_id INTEGER NOT NULL DEFAULT 0")
+        if (o < 5) { d.execSQL(RECURRING_SQL); d.execSQL(GOALS_SQL) }
     }
 
     private fun <T> q(sql: String, args: Array<String> = emptyArray(), f: (Cursor) -> T): List<T> {
@@ -120,6 +132,7 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "artha.db", n
         val n = q("SELECT COUNT(*) FROM records WHERE account_id=? OR to_account_id=?", arrayOf(id.toString(), id.toString())) { it.getInt(0) }[0]
         if (n > 0) return false
         writableDatabase.delete("accounts", "id=?", arrayOf(id.toString()))
+        writableDatabase.delete("recurring", "account_id=?", arrayOf(id.toString()))
         return true
     }
 
@@ -139,6 +152,8 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "artha.db", n
             } else {
                 d.execSQL("DELETE FROM records WHERE account_id=? OR to_account_id=?", arrayOf<Any>(id, id))
             }
+            if (moveTo > 0) d.execSQL("UPDATE recurring SET account_id=? WHERE account_id=?", arrayOf<Any>(moveTo, id))
+            else d.execSQL("DELETE FROM recurring WHERE account_id=?", a)
             d.execSQL("DELETE FROM accounts WHERE id=?", a)
             d.setTransactionSuccessful()
         } finally {
@@ -282,6 +297,50 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "artha.db", n
             val cv = ContentValues().apply { put("category_id", categoryId); put("lim", limit) }
             writableDatabase.insertWithOnConflict("budgets", null, cv, SQLiteDatabase.CONFLICT_REPLACE)
         }
+    }
+
+    // ---------- recurring and goals ----------
+    fun recurringList(): List<Recurring> =
+        q("SELECT id,type,amount,account_id,category_id,note,freq,next_due,auto,active FROM recurring ORDER BY next_due") {
+            Recurring(it.getLong(0), it.getInt(1), it.getLong(2), it.getLong(3), it.getLong(4), it.getString(5) ?: "",
+                it.getInt(6), it.getLong(7), it.getInt(8) == 1, it.getInt(9) == 1)
+        }
+
+    fun saveRecurring(r: Recurring) {
+        val cv = ContentValues().apply {
+            put("type", r.type); put("amount", r.amount); put("account_id", r.accountId); put("category_id", r.categoryId)
+            put("note", r.note); put("freq", r.freq); put("next_due", r.nextDue)
+            put("auto", if (r.auto) 1 else 0); put("active", if (r.active) 1 else 0)
+        }
+        if (r.id == 0L) writableDatabase.insert("recurring", null, cv)
+        else writableDatabase.update("recurring", cv, "id=?", arrayOf(r.id.toString()))
+    }
+
+    fun setRecurringNext(id: Long, next: Long) {
+        val cv = ContentValues().apply { put("next_due", next) }
+        writableDatabase.update("recurring", cv, "id=?", arrayOf(id.toString()))
+    }
+
+    fun deleteRecurring(id: Long) {
+        writableDatabase.delete("recurring", "id=?", arrayOf(id.toString()))
+    }
+
+    fun goals(): List<Goal> =
+        q("SELECT id,name,target,saved,due FROM goals ORDER BY id") { Goal(it.getLong(0), it.getString(1) ?: "", it.getLong(2), it.getLong(3), it.getLong(4)) }
+
+    fun saveGoal(g: Goal) {
+        val cv = ContentValues().apply { put("name", g.name); put("target", g.target); put("saved", g.saved); put("due", g.due) }
+        if (g.id == 0L) writableDatabase.insert("goals", null, cv)
+        else writableDatabase.update("goals", cv, "id=?", arrayOf(g.id.toString()))
+    }
+
+    /** Adds [delta] to what is saved for a goal (negative takes money out, never below zero). */
+    fun addToGoal(id: Long, delta: Long) {
+        writableDatabase.execSQL("UPDATE goals SET saved = MAX(0, saved + ?) WHERE id=?", arrayOf<Any>(delta, id))
+    }
+
+    fun deleteGoal(id: Long) {
+        writableDatabase.delete("goals", "id=?", arrayOf(id.toString()))
     }
 
     // ---------- SMS queue ----------

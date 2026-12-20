@@ -187,6 +187,8 @@ object Reminder {
 class ReminderReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         try {
+            runCatching { Recur.run(Db.get(ctx)) }
+            runCatching { Recur.notifyDueSoon(ctx) }
             // Always remind at the chosen time; the wording changes when nothing is waiting.
             Reminder.post(ctx, Db.get(ctx).pendingCount())
         } finally {

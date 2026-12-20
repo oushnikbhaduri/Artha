@@ -6,6 +6,13 @@ All notable changes to Artha are recorded here. The format follows
 
 To publish a new version: change the number in `VERSION`, add a section below with the same number, and push.
 
+## [0.17.0] - 2026-12-21
+
+### Added
+- Recurring payments (menu, Recurring): rent, subscriptions, SIPs and anything that repeats daily, weekly, monthly or yearly. Artha adds each one on its due date, or puts it in Review for you to confirm. If you have not opened Artha for a while it catches up on missed dates. A notification warns you shortly before a payment falls due.
+- Budget alerts: a notification when a category reaches 80% of its monthly budget, and again when it goes over. Budget bars in Analysis now pulse softly when you are close to the limit.
+- Savings goals (menu, Savings goals): a jar that fills as you note money put aside, with how much to save each month to reach a deadline, and a small celebration when the jar is full. A goal only keeps count. It does not move money between accounts.
+
 ## [0.16.0] - 2026-12-21
 
 ### Added

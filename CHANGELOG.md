@@ -6,6 +6,11 @@ All notable changes to Artha are recorded here. The format follows
 
 To publish a new version: change the number in `VERSION`, add a section below with the same number, and push.
 
+## [0.17.1] - 2026-12-21
+
+### Added
+- Review: a Select button lets you tick several messages, or Select all, and approve or discard them in one go. Messages without an account are left for you to fix and the app tells you how many.
+
 ## [0.17.0] - 2026-12-21
 
 ### Added

@@ -118,6 +118,12 @@ fun ReviewScreen(onHome: () -> Unit) {
         }
     }
     var confirmBulk by remember { mutableStateOf(false) }
+    var selecting by remember { mutableStateOf(false) }
+    var picked by remember { mutableStateOf(setOf<Long>()) }
+    var confirmPickedDiscard by remember { mutableStateOf(false) }
+    val chosen = list.filter { it.id in picked }
+    val allPicked = list.isNotEmpty() && chosen.size == list.size
+    LaunchedEffect(list.isEmpty()) { if (list.isEmpty()) { selecting = false; picked = emptySet() } }
 
     ScreenFrame(
         headerMax = 124.dp,
@@ -148,18 +154,51 @@ fun ReviewScreen(onHome: () -> Unit) {
                 }
             }
         } else {
+            Box(Modifier.fillMaxSize()) {
             LazyColumn(
                 Modifier.fillMaxSize().padding(horizontal = 20.dp),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 12.dp, bottom = LocalBottomPad.current + 12.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 12.dp, bottom = LocalBottomPad.current + (if (selecting) 96.dp else 12.dp)),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                if (known.isNotEmpty()) item("bulk") {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        ArthaButton("Approve ${known.size} known", { confirmBulk = true }, style = BtnStyle.Text, icon = Ic.Sparkles)
+                item("bulk") {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        if (selecting) {
+                            ArthaButton(if (allPicked) "Clear all" else "Select all ${list.size}", { picked = if (allPicked) emptySet() else list.map { it.id }.toSet() }, style = BtnStyle.Text, icon = Ic.Check)
+                            ArthaButton("Done", { selecting = false; picked = emptySet() }, style = BtnStyle.Text)
+                        } else {
+                            ArthaButton("Select", { selecting = true }, style = BtnStyle.Text, icon = Ic.Check)
+                            if (known.isNotEmpty()) ArthaButton("Approve ${known.size} known", { confirmBulk = true }, style = BtnStyle.Text, icon = Ic.Sparkles)
+                        }
                     }
                 }
                 items(ordered, key = { it.id }) { p ->
                     val d = drafts.getOrPut(p.id) { Draft(p, cats, accounts) }
+                    if (selecting) {
+                        val on = p.id in picked
+                        ArthaCard(
+                            Modifier.fillMaxWidth().animateItem().pressable(haptic = true, onClick = { picked = if (on) picked - p.id else picked + p.id }),
+                            padding = 14.dp
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    Modifier.size(24.dp).clip(RoundedCornerShape(50))
+                                        .background(if (on) c.income else Color.Transparent)
+                                        .border(2.dp, if (on) c.income else c.ink400, RoundedCornerShape(50)),
+                                    contentAlignment = Alignment.Center
+                                ) { if (on) Icon(painterResource(Ic.Check), null, Modifier.size(16.dp), tint = Color.White) }
+                                Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(Suggest.noteFromPayee(p.payee).ifBlank { "Payment" }, style = ArthaType.bodyStrong, color = c.ink900, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(
+                                        Dates.day(p.received) + (accounts.firstOrNull { it.id == d.accId }?.name?.let { " · $it" } ?: ""),
+                                        style = ArthaType.label, color = c.ink400, maxLines = 1, overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                                MoneyText(p.amount, ArthaType.bodyStrong, if (p.debit) c.spend else c.income, sign = if (p.debit) "−" else "+")
+                            }
+                        }
+                        return@items
+                    }
                     ReviewCard(
                         p = p, d = d, cats = cats, accounts = accounts, canSkip = ordered.size > 1,
                         onApprove = { approveOne(ctx, p, d) },
@@ -169,7 +208,49 @@ fun ReviewScreen(onHome: () -> Unit) {
                     )
                 }
             }
+            if (selecting) {
+                ArthaCard(
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = LocalBottomPad.current + 8.dp),
+                    padding = 12.dp
+                ) {
+                    Text(if (chosen.isEmpty()) "Tap messages to select them" else "${chosen.size} selected", style = ArthaType.label, color = c.ink600)
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ReviewAction("Approve", Ic.Check, c.income, Modifier.weight(1f)) {
+                            if (chosen.isEmpty()) { toast(ctx, "Select some messages first"); return@ReviewAction }
+                            var n = 0; var skippedN = 0
+                            for (item in chosen) {
+                                val d = drafts.getOrPut(item.id) { Draft(item, cats, accounts) }
+                                val a = Money.parse(d.amount)
+                                if (a == null || a <= 0 || d.accId == 0L) { skippedN++; continue }
+                                Store.db.approve(item, Rec(0, d.time, d.type, a, d.note.trim(), d.accId, d.catId), Suggest.keyFromPayee(item.payee))
+                                Session.approved++
+                                if (d.type == EXPENSE) Session.spent += a else Session.received += a
+                                n++
+                            }
+                            picked = emptySet()
+                            Store.bump()
+                            toast(ctx, if (skippedN > 0) "Approved $n. $skippedN need an account first" else "Approved $n transactions")
+                        }
+                        ReviewAction("Discard", Ic.X, c.spend, Modifier.weight(1f)) {
+                            if (chosen.isEmpty()) toast(ctx, "Select some messages first") else confirmPickedDiscard = true
+                        }
+                    }
+                }
+            }
+            }
         }
+    }
+
+    if (confirmPickedDiscard) {
+        ConfirmDialog(
+            "Discard ${chosen.size} messages?", "They aren't transactions, so nothing will be added and they won't come back.", "Discard",
+            onConfirm = {
+                chosen.forEach { Store.db.setPendingStatus(it.id, 2) }
+                picked = emptySet(); confirmPickedDiscard = false; Store.bump()
+            },
+            onDismiss = { confirmPickedDiscard = false }
+        )
     }
 
     if (confirmBulk) {

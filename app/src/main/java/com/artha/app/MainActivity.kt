@@ -71,6 +71,8 @@ class MainActivity : ComponentActivity() {
         runCatching { Recur.run(Store.db) }
         Thread { runCatching { AutoBackup.runIfDue(applicationContext) }; runCatching { MonthlySummary.maybe(applicationContext) } }.start()
         if (intent?.getBooleanExtra("review", false) == true) Store.requestTab = 1
+        if (intent?.getBooleanExtra("add", false) == true) Store.requestAdd = true
+        runCatching { if (Prefs(this).quickAdd) QuickAdd.post(this) }
         setContent {
             val reduce = computeReduceMotion(this)
             CompositionLocalProvider(LocalReduceMotion provides reduce) {
@@ -83,6 +85,7 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         if (intent.getBooleanExtra("review", false)) Store.requestTab = 1
+        if (intent.getBooleanExtra("add", false)) Store.requestAdd = true
     }
 
     override fun onStart() {
@@ -116,6 +119,9 @@ fun ArthaApp() {
     val pending = remember(Store.version) { Store.db.pendingCount() }
     val navInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
+    LaunchedEffect(Store.requestAdd) {
+        if (Store.requestAdd) { editor = Rec(); Store.requestAdd = false }
+    }
     LaunchedEffect(Store.requestTab) {
         if (Store.requestTab >= 0) {
             tab = Store.requestTab.coerceIn(0, 3)
@@ -130,6 +136,7 @@ fun ArthaApp() {
     BackHandler(enabled = editor == null && dest == null && tab != 0) { tab = 0 }
     BackHandler(enabled = editor == null && dest != null) { dest = null }
     BackHandler(enabled = editor != null) { editor = null }
+    BackHandler(enabled = Store.recap != null) { Store.recap = null }
     BackHandler(enabled = drawer.isOpen) { scope.launch { drawer.close() } }
 
     CompositionLocalProvider(
@@ -194,6 +201,8 @@ fun ArthaApp() {
                         Overlay(dest == Dest.Recurring && editor == null) { RecurringScreen(onClose = { dest = null }) }
                         Overlay(dest == Dest.Goals && editor == null) { GoalsScreen(onClose = { dest = null }) }
                         Overlay(dest == Dest.People && editor == null) { PeopleScreen(onClose = { dest = null }) }
+                        Overlay(dest == Dest.Recaps && editor == null) { RecapsScreen(onClose = { dest = null }) }
+                        Overlay(Store.recap != null) { Store.recap?.let { r -> RecapScreen(r, onClose = { Store.recap = null }) } }
                         Overlay(dest == Dest.Appearance && editor == null) { AppearanceScreen(onClose = { dest = null }) }
                         Overlay(Store.statement != null && editor == null) {
                             Store.statement?.let { d ->

@@ -43,6 +43,16 @@ class Prefs(ctx: Context) {
     var backupLast: Long
         get() = sp.getLong("bkLast", 0L)
         set(v) = sp.edit().putLong("bkLast", v).apply()
+    /** Last day (days since 1970, local) the Review queue was looked after, and the run of days in a row. */
+    var streakDay: Long
+        get() = sp.getLong("stkDay", 0L)
+        set(v) = sp.edit().putLong("stkDay", v).apply()
+    var streak: Int
+        get() = sp.getInt("stk", 0)
+        set(v) = sp.edit().putInt("stk", v).apply()
+    var quickAdd: Boolean
+        get() = sp.getBoolean("quickAdd", false)
+        set(v) = sp.edit().putBoolean("quickAdd", v).apply()
     var monthlySummary: Boolean
         get() = sp.getBoolean("monthSum", true)
         set(v) = sp.edit().putBoolean("monthSum", v).apply()
@@ -245,5 +255,6 @@ fun Reminder.post(ctx: Context, n: Int): Boolean {
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(ctx: Context, intent: Intent) {
         Reminder.schedule(ctx)
+        runCatching { if (Prefs(ctx).quickAdd) QuickAdd.post(ctx) }
     }
 }

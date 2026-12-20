@@ -80,6 +80,11 @@ fun HomeScreen(onReview: () -> Unit, onReports: () -> Unit, onProfile: () -> Uni
     val balLabel = shownAcc?.name ?: "All accounts"
     val hidden = prefs.balanceHidden && !Store.revealed
 
+    val now = remember(v) { System.currentTimeMillis() }
+    val streak = remember(v) { Streaks.current(prefs, now) }
+    val quietDay = remember(v) { Streaks.noSpendNow(Store.db, now) }
+    val recapDue = remember(v) { Recaps.pending(ctx, now) }
+
     ScreenFrame(
         headerMax = 216.dp, headerMin = 64.dp,
         header = { p ->
@@ -94,6 +99,46 @@ fun HomeScreen(onReview: () -> Unit, onReports: () -> Unit, onProfile: () -> Uni
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 36.dp, bottom = LocalBottomPad.current),
             verticalArrangement = Arrangement.spacedBy(32.dp)
         ) {
+            if (streak >= 2) {
+                item(key = "streak") {
+                    Row(Modifier.fillMaxWidth().entrance("home-streak", 0), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(painterResource(Ic.Zap), null, Modifier.size(22.dp).breathe(0.1f, 1400), tint = c.gold500)
+                        Spacer(Modifier.width(8.dp))
+                        Text("$streak-day review streak. Keep it going.", style = ArthaType.bodyStrong, color = c.ink900)
+                    }
+                }
+            }
+            if (quietDay) {
+                item(key = "quiet") {
+                    Row(Modifier.fillMaxWidth().entrance("home-quiet", 0), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(painterResource(Ic.Leaf), null, Modifier.size(22.dp).breathe(0.06f, 2000), tint = c.income)
+                        Spacer(Modifier.width(8.dp))
+                        Text("No spending today so far. Lovely.", style = ArthaType.bodyStrong, color = c.ink900)
+                    }
+                }
+            }
+            recapDue?.let { w ->
+                item(key = "recap") {
+                    Row(
+                        Modifier.fillMaxWidth().entrance("home-recap", 0).clip(RoundedCornerShape(Radius.l))
+                            .background(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(c.forest900, c.forest700)))
+                            .pressable(onClick = {
+                                Recaps.markSeen(ctx, w.kind, w.from)
+                                Store.recap = Recaps.build(Store.db, w.kind, w.from, w.to, now)
+                                Store.bump()
+                            }).padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(painterResource(Ic.Sparkles), null, Modifier.size(26.dp).breathe(0.08f, 1500), tint = c.gold500)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(Recaps.cardTitle(w.kind), style = ArthaType.bodyStrong, color = Color.White)
+                            Text("Tap to see where the money went", style = ArthaType.label, color = Color.White.copy(alpha = 0.75f))
+                        }
+                        Icon(painterResource(Ic.ChevronRight), null, Modifier.size(20.dp), tint = Color.White)
+                    }
+                }
+            }
             if (pending > 0) {
                 item(key = "banner") {
                     Row(

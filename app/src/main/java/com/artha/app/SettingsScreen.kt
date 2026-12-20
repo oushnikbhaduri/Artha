@@ -57,6 +57,7 @@ fun SettingsScreen(onClose: () -> Unit) {
     var senders by remember { mutableStateOf(prefs.senders) }
     var remOn by remember { mutableStateOf(prefs.reminderOn) }
     var showExport by remember { mutableStateOf(false) }
+    var quickOn by remember { mutableStateOf(prefs.quickAdd) }
     var bkTree by remember { mutableStateOf(prefs.backupTree) }
     var bkFreq by remember { mutableIntStateOf(prefs.backupFreq) }
     var bkLast by remember { mutableStateOf(prefs.backupLast) }
@@ -270,6 +271,32 @@ fun SettingsScreen(onClose: () -> Unit) {
                     InfoRow("Relearn categories", "From history", onClick = {
                         val n = Store.db.relearnFromHistory(); toast(ctx, "Learned $n payees from your history"); Store.bump()
                     }, trailing = Ic.RotateCcw)
+                }
+            }
+            item {
+                GroupCard("Shortcuts") {
+                    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Quick-add notification", style = ArthaType.body, color = c.ink600, modifier = Modifier.weight(1f))
+                        Switch(
+                            checked = quickOn,
+                            onCheckedChange = {
+                                if (it && !Reminder.canNotify(ctx)) {
+                                    toast(ctx, "Allow notifications first")
+                                } else {
+                                    quickOn = it; prefs.quickAdd = it
+                                    if (it) QuickAdd.post(ctx) else QuickAdd.cancel(ctx)
+                                }
+                            },
+                            colors = SwitchDefaults.colors(
+                                checkedTrackColor = c.forest500, checkedThumbColor = androidx.compose.ui.graphics.Color.White,
+                                uncheckedTrackColor = c.line, uncheckedBorderColor = c.line, uncheckedThumbColor = c.ink400
+                            )
+                        )
+                    }
+                    Text(
+                        "Keeps a notification you can type into, like 250 chai, to log an expense without opening Artha. You can also add the Artha widget to your Home screen.",
+                        style = ArthaType.label, color = c.ink400
+                    )
                 }
             }
             item {

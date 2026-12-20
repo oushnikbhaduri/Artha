@@ -123,7 +123,9 @@ fun ReviewScreen(onHome: () -> Unit) {
     var confirmPickedDiscard by remember { mutableStateOf(false) }
     val chosen = list.filter { it.id in picked }
     val allPicked = list.isNotEmpty() && chosen.size == list.size
-    LaunchedEffect(list.isEmpty()) { if (list.isEmpty()) { selecting = false; picked = emptySet() } }
+    LaunchedEffect(list.isEmpty()) {
+        if (list.isEmpty()) { selecting = false; picked = emptySet(); Streaks.mark(Prefs(ctx), System.currentTimeMillis()) }
+    }
 
     ScreenFrame(
         headerMax = 124.dp,

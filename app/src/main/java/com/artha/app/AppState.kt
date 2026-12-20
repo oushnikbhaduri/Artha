@@ -26,6 +26,10 @@ object Store {
     private lateinit var app: Context
     var version by mutableIntStateOf(0)
     var requestTab by mutableIntStateOf(-1)
+    /** Set by the Home screen widget to open the add screen. */
+    var requestAdd by mutableStateOf(false)
+    /** The recap being shown full screen, or null. */
+    var recap by mutableStateOf<Recap?>(null)
     /** A statement file that was just opened and is being matched up, or null. */
     var statement by mutableStateOf<StmtDraft?>(null)
     var themeId by mutableIntStateOf(0)
@@ -48,6 +52,7 @@ object Store {
     fun bump() {
         CategoryStyle.refresh(db.categories())
         runCatching { BudgetAlerts.check(app) }
+        runCatching { ArthaWidget.refresh(app) }
         version++
     }
 }

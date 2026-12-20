@@ -6,6 +6,15 @@ All notable changes to Artha are recorded here. The format follows
 
 To publish a new version: change the number in `VERSION`, add a section below with the same number, and push.
 
+## [0.20.0] - 2026-12-21
+
+### Added
+- Recaps: a story-style look back at your week, month and year (spent, how it compares, top category, biggest expense, quiet days). A card appears on Home on Sunday evening, at the end of the month and at the end of the year, and the menu's Recaps page opens any of them at any time.
+- Review streak: Home shows how many days in a row you have looked after your Review queue.
+- A quiet note on Home in the evening when you haven't spent anything that day.
+- Quick-add notification (Settings, Shortcuts): type something like 250 chai into a notification and it is logged to your default account without opening Artha.
+- Home screen widget: today's spending, how much is waiting in Review and an Add button. It shows Locked instead of the amount while you have an app lock set.
+
 ## [0.19.0] - 2026-12-21
 
 ### Added

@@ -6,6 +6,19 @@ All notable changes to Artha are recorded here. The format follows
 
 To publish a new version: change the number in `VERSION`, add a section below with the same number, and push.
 
+## [0.15.0] - 2026-12-21
+
+### Added
+- Delete account: each account has a Delete button. If it has transactions you choose to move them to another account or delete them too, and Artha asks you to confirm.
+- A living sky behind the Home greeting: a drifting sun and clouds in the day, a warm glow at dusk, and twinkling stars with a moon at night.
+- The logo gently sways and breathes on the welcome screen, and a leaf sprouts when you clear Review.
+- Approving a Review card sends it off with a green burst, and discarding folds it away. The cards below slide up to fill the gap.
+
+### Changed
+- Totals on Home and Analysis count up to their values.
+- Transactions slide smoothly when the list changes.
+- More space between cards in Review and Analysis.
+
 ## [0.14.0] - 2026-12-20
 
 ### Changed

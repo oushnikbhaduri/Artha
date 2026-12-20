@@ -221,7 +221,7 @@ fun TransactionsScreen(onEdit: (Rec) -> Unit) {
                         }
                     ) {
                         Box(Modifier.background(c.bg)) {
-                            TxnRow(r, accMap, cats, { onEdit(r) }, Modifier.entrance("act-${r.id}", gi))
+                            TxnRow(r, accMap, cats, { onEdit(r) }, Modifier.animateItem().entrance("act-${r.id}", gi))
                         }
                     }
                 }

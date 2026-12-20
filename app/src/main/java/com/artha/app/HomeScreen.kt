@@ -132,7 +132,7 @@ fun HomeScreen(onReview: () -> Unit, onReports: () -> Unit, onProfile: () -> Uni
                                 Spacer(Modifier.width(4.dp))
                                 Text("Income", style = ArthaType.label, color = c.ink400)
                             }
-                            MoneyText(totals.first, ArthaType.amountM, c.ink900)
+                            MoneyText(totals.first, ArthaType.amountM, c.ink900, countUp = true)
                         }
                         Column(Modifier.weight(1f)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -140,7 +140,7 @@ fun HomeScreen(onReview: () -> Unit, onReports: () -> Unit, onProfile: () -> Uni
                                 Spacer(Modifier.width(4.dp))
                                 Text("Spent", style = ArthaType.label, color = c.ink400)
                             }
-                            MoneyText(totals.second, ArthaType.amountM, c.ink900)
+                            MoneyText(totals.second, ArthaType.amountM, c.ink900, countUp = true)
                         }
                     }
                 }
@@ -236,8 +236,9 @@ private fun HomeHeader(
     val small = ((p - 0.55f) * 2.2f).coerceIn(0f, 1f)
     val density = LocalDensity.current
     val who = if (name.isBlank()) "Welcome" else name
+    val skyHour = remember { java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY) }
 
-    Box(Modifier.fillMaxSize().padding(horizontal = 24.dp)) {
+    Box(Modifier.fillMaxSize().livingSky(skyHour, open).padding(horizontal = 24.dp)) {
         Row(Modifier.fillMaxWidth().height(72.dp), verticalAlignment = Alignment.CenterVertically) {
             CircleIconButton(Ic.Menu, "Menu", LocalOpenDrawer.current)
             Spacer(Modifier.width(18.dp))

@@ -120,6 +120,29 @@ class Db private constructor(ctx: Context) : SQLiteOpenHelper(ctx, "artha.db", n
         return true
     }
 
+    /**
+     * Deletes an account and deals with its transactions: moves them to [moveTo] when it is above 0, otherwise
+     * deletes them. A transfer that would end up between one account and itself is removed.
+     */
+    fun deleteAccountWith(id: Long, moveTo: Long) {
+        val d = writableDatabase
+        d.beginTransaction()
+        try {
+            val a = arrayOf<Any>(id)
+            if (moveTo > 0) {
+                d.execSQL("UPDATE records SET account_id=? WHERE account_id=?", arrayOf<Any>(moveTo, id))
+                d.execSQL("UPDATE records SET to_account_id=? WHERE to_account_id=?", arrayOf<Any>(moveTo, id))
+                d.execSQL("DELETE FROM records WHERE type=$TRANSFER AND account_id=to_account_id")
+            } else {
+                d.execSQL("DELETE FROM records WHERE account_id=? OR to_account_id=?", arrayOf<Any>(id, id))
+            }
+            d.execSQL("DELETE FROM accounts WHERE id=?", a)
+            d.setTransactionSuccessful()
+        } finally {
+            d.endTransaction()
+        }
+    }
+
     fun balances(): Map<Long, Long> {
         val m = HashMap<Long, Long>()
         accounts().forEach { m[it.id] = it.initial }

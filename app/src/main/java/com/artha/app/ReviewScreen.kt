@@ -70,6 +70,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
@@ -150,7 +151,7 @@ fun ReviewScreen(onHome: () -> Unit) {
             LazyColumn(
                 Modifier.fillMaxSize().padding(horizontal = 20.dp),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(top = 12.dp, bottom = LocalBottomPad.current + 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 if (known.isNotEmpty()) item("bulk") {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
@@ -163,7 +164,8 @@ fun ReviewScreen(onHome: () -> Unit) {
                         p = p, d = d, cats = cats, accounts = accounts, canSkip = ordered.size > 1,
                         onApprove = { approveOne(ctx, p, d) },
                         onSkip = { skipped = skipped + p.id },
-                        onDismiss = { Store.db.setPendingStatus(p.id, 2); Store.bump() }
+                        onDismiss = { Store.db.setPendingStatus(p.id, 2); Store.bump() },
+                        modifier = Modifier.animateItem()
                     )
                 }
             }
@@ -231,7 +233,7 @@ private fun approveOne(ctx: android.content.Context, p: Pending, d: Draft) {
 @Composable
 private fun ReviewCard(
     p: Pending, d: Draft, cats: List<Category>, accounts: List<Account>, canSkip: Boolean,
-    onApprove: () -> Unit, onSkip: () -> Unit, onDismiss: () -> Unit
+    onApprove: () -> Unit, onSkip: () -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier
 ) {
     val c = Artha.c
     val view = LocalView.current
@@ -240,10 +242,46 @@ private fun ReviewCard(
     val needsAccount = d.accId == 0L
     var accMenu by remember { mutableStateOf(false) }
     var confirmDiscard by remember { mutableStateOf(false) }
+    val reduce = LocalReduceMotion.current
+    val scope = rememberCoroutineScope()
+    val prog = remember { Animatable(0f) }
+    var leaving by remember { mutableStateOf(0) } // 1 = approving, 2 = discarding
+    fun leave(kind: Int, then: () -> Unit) {
+        if (leaving != 0) return
+        if (reduce) { then(); return }
+        leaving = kind
+        scope.launch {
+            prog.animateTo(1f, tween(420, easing = FastOutSlowInEasing))
+            then()
+            prog.snapTo(0f)
+            leaving = 0
+        }
+    }
     val catName = cats.firstOrNull { it.id == d.catId }?.name
 
     Column(
-        Modifier.fillMaxWidth().animateContentSize().elev(2, shape).clip(shape).background(c.surfaceRaised)
+        modifier.fillMaxWidth()
+            .graphicsLayer {
+                val p = prog.value
+                alpha = 1f - 0.95f * ((p - 0.35f) / 0.65f).coerceIn(0f, 1f)
+                if (leaving == 1) { translationX = size.width * 0.28f * p; rotationZ = 3f * p }
+                else if (leaving == 2) { scaleY = 1f - 0.45f * p; scaleX = 1f - 0.1f * p }
+            }
+            .drawWithContent {
+                drawContent()
+                val p = prog.value
+                if (leaving == 1 && p > 0f) {
+                    for (i in 0 until 12) {
+                        val ang = Math.toRadians(i * 30.0)
+                        val dist = 10.dp.toPx() + p * 80.dp.toPx()
+                        drawCircle(
+                            (if (i % 2 == 0) c.income else c.gold500).copy(alpha = (1f - p) * 0.9f), 4.dp.toPx() * (1f - p * 0.5f),
+                            Offset(size.width * 0.8f + (cos(ang) * dist).toFloat(), size.height * 0.5f + (sin(ang) * dist).toFloat())
+                        )
+                    }
+                }
+            }
+            .animateContentSize().elev(2, shape).clip(shape).background(c.surfaceRaised)
             .border(1.dp, if (needsAccount) c.line else c.forest500.copy(alpha = 0.35f), shape).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -294,8 +332,7 @@ private fun ReviewCard(
 
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             ReviewAction("Approve", Ic.Check, c.income, Modifier.weight(1f)) {
-                if (needsAccount) Haptics.reject(view) else Haptics.confirm(view)
-                onApprove()
+                if (needsAccount) { Haptics.reject(view); onApprove() } else { Haptics.confirm(view); leave(1) { onApprove() } }
             }
             ReviewAction("Discard", Ic.X, c.spend, Modifier.weight(1f)) { Haptics.tick(view); confirmDiscard = true }
         }
@@ -303,7 +340,7 @@ private fun ReviewCard(
     if (confirmDiscard) {
         ConfirmDialog(
             "Discard this message?", "It isn't a transaction, so it won't be added and won't come back.", "Discard",
-            onConfirm = { confirmDiscard = false; Haptics.reject(view); onDismiss() }, onDismiss = { confirmDiscard = false }
+            onConfirm = { confirmDiscard = false; Haptics.reject(view); leave(2) { onDismiss() } }, onDismiss = { confirmDiscard = false }
         )
     }
 }
@@ -440,7 +477,12 @@ private fun Celebration(onHome: () -> Unit) {
             }
             Icon(
                 painterResource(Ic.Check), null, tint = c.gold500,
-                modifier = Modifier.size(56.dp).graphicsLayer { scaleX = check.value; scaleY = check.value; alpha = check.value.coerceIn(0f, 1f) }
+                modifier = Modifier.size(56.dp).graphicsLayer { scaleX = check.value; scaleY = check.value; alpha = check.value.coerceIn(0f, 1f) }.breathe(0.06f)
+            )
+            Icon(
+                painterResource(Ic.Leaf), null, tint = c.forest500,
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = 20.dp, end = 24.dp).size(28.dp)
+                    .graphicsLayer { scaleX = burst.value; scaleY = burst.value }.sway(9f)
             )
         }
         Spacer(Modifier.height(20.dp))

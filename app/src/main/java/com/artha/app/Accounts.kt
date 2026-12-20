@@ -46,6 +46,7 @@ fun AccountsScreen(onClose: () -> Unit, onTransactions: (Account) -> Unit) {
     val counts = remember(v) { Store.db.accountCounts() }
     val hidden = Prefs(ctx).balanceHidden && !Store.revealed
     var editing by remember { mutableStateOf<Account?>(null) }
+    var deleting by remember { mutableStateOf<Account?>(null) }
     var adding by remember { mutableStateOf(false) }
 
     SubScreen("Accounts", onBack = onClose) {
@@ -92,10 +93,51 @@ fun AccountsScreen(onClose: () -> Unit, onTransactions: (Account) -> Unit) {
                         ArthaButton("Transactions", { onTransactions(a) }, Modifier.weight(1f), style = BtnStyle.Secondary, icon = Ic.List)
                         ArthaButton("Edit", { editing = a }, Modifier.weight(1f), style = BtnStyle.Secondary, icon = Ic.Pencil)
                     }
+                    ArthaButton("Delete account", { deleting = a }, Modifier.fillMaxWidth(), style = BtnStyle.Destructive, icon = Ic.Trash2)
                 }
             }
         }
     }
     if (adding) AccountDialog(null) { adding = false }
     editing?.let { AccountDialog(it) { editing = null } }
+    deleting?.let { a -> DeleteAccountDialog(a, accounts.filter { it.id != a.id }, counts[a.id] ?: 0) { deleting = null } }
+}
+
+/** Asks what to do with an account's transactions before deleting it. */
+@Composable
+private fun DeleteAccountDialog(a: Account, others: List<Account>, count: Int, onClose: () -> Unit) {
+    val c = Artha.c
+    var target by remember { mutableStateOf(0L) } // 0 = delete the transactions too
+    var menu by remember { mutableStateOf(false) }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onClose, containerColor = c.surfaceRaised, shape = RoundedCornerShape(Radius.xl),
+        title = { Text("Delete ${a.name}?", style = ArthaType.title) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (count == 0) {
+                    Text("This account has no transactions.", style = ArthaType.body, color = c.ink600)
+                } else {
+                    Text(
+                        if (count == 1) "It has 1 transaction. What should happen to it?" else "It has $count transactions. What should happen to them?",
+                        style = ArthaType.body, color = c.ink600
+                    )
+                    if (others.isNotEmpty()) {
+                        ArthaChip("Move to another account", target != 0L, { target = others.first().id; menu = true }, Modifier.fillMaxWidth())
+                    }
+                    ArthaChip("Delete them too", target == 0L, { target = 0L }, Modifier.fillMaxWidth())
+                    if (target != 0L) {
+                        Text("They will move to ${others.firstOrNull { it.id == target }?.name ?: ""}.", style = ArthaType.label, color = c.ink400)
+                    }
+                }
+                ArthaSelect(
+                    menu, "Move to", others.map { o -> SelItem(o.id, o.name, { AccountTile(o, 36.dp) }) }, target.takeIf { it != 0L },
+                    onPick = { menu = false; target = it }, onClose = { menu = false }
+                )
+            }
+        },
+        confirmButton = {
+            ArthaButton("Delete", { Store.db.deleteAccountWith(a.id, target); Store.bump(); onClose() }, style = BtnStyle.Destructive)
+        },
+        dismissButton = { ArthaButton("Cancel", onClose, style = BtnStyle.Text) }
+    )
 }

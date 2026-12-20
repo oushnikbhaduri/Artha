@@ -212,7 +212,7 @@ fun AnalysisScreen() {
         LazyColumn(
             Modifier.fillMaxSize(),
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 20.dp, bottom = LocalBottomPad.current),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+            verticalArrangement = Arrangement.spacedBy(24.dp)
         ) {
             item { Segmented(listOf("Week", "Month", "Year"), mode, { mode = it; off = 0 }) }
             if (headlines.isNotEmpty()) item(key = "headlines") { HeadlinesCard(headlines, Modifier.entrance("an-head-$mode", 0)) }
@@ -223,11 +223,11 @@ fun AnalysisScreen() {
                     Row {
                         Column(Modifier.weight(1f)) {
                             Text("Income", style = ArthaType.label, color = c.ink400)
-                            MoneyText(totals.first, ArthaType.amountM, c.income)
+                            MoneyText(totals.first, ArthaType.amountM, c.income, countUp = true)
                         }
                         Column(Modifier.weight(1f)) {
                             Text("Spent", style = ArthaType.label, color = c.ink400)
-                            MoneyText(totals.second, ArthaType.amountM, c.spend)
+                            MoneyText(totals.second, ArthaType.amountM, c.spend, countUp = true)
                         }
                     }
                     Spacer(Modifier.height(14.dp))
@@ -236,7 +236,7 @@ fun AnalysisScreen() {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(if (net >= 0) "Kept" else "Overspent", style = ArthaType.label, color = c.ink400)
-                            MoneyText(kotlin.math.abs(net), ArthaType.amountM, if (net >= 0) c.income else c.over)
+                            MoneyText(kotlin.math.abs(net), ArthaType.amountM, if (net >= 0) c.income else c.over, countUp = true)
                         }
                         if (totals.first > 0) {
                             Text(
@@ -439,7 +439,7 @@ private fun Donut(parts: List<Pair<String, Long>>, total: Long) {
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text("Spent", style = ArthaType.label, color = c.ink400)
-            MoneyText(total, ArthaType.amountM, c.ink900)
+            MoneyText(total, ArthaType.amountM, c.ink900, countUp = true)
         }
     }
 }

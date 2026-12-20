@@ -267,7 +267,7 @@ private fun Hero(page: Int) {
             if (p == 0) {
                 Image(
                     painterResource(R.drawable.artha_logo), "Artha logo",
-                    Modifier.size(150.dp).graphicsLayer { translationY = dy * density }.clip(RoundedCornerShape(36.dp))
+                    Modifier.size(150.dp).graphicsLayer { translationY = dy * density }.sway(2.2f).breathe(0.025f).clip(RoundedCornerShape(36.dp))
                 )
             } else {
                 val icon = when (p) { 1 -> Ic.Sparkles; 2 -> Ic.ShieldCheck; 3 -> Ic.UserRound; else -> Ic.Bell }

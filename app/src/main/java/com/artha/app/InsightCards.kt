@@ -154,7 +154,7 @@ fun ForecastCard(spent: Long, projected: Long, before: Long, unit: String, endLa
             return@ArthaCard
         }
         Text("On this pace you will have spent", style = ArthaType.label, color = c.ink400)
-        MoneyText(projected, ArthaType.amountL, c.ink900)
+        MoneyText(projected, ArthaType.amountL, c.ink900, countUp = true)
         Text("by $endLabel", style = ArthaType.label, color = c.ink400)
         Spacer(Modifier.height(12.dp))
         val diff = projected - before
@@ -209,7 +209,7 @@ fun BalanceCard(labels: List<String>, values: List<Long>, accounts: List<Account
             accounts.forEach { a -> ArthaChip(a.name, selected == a.id, { onSelect(a.id) }) }
         }
         Spacer(Modifier.height(12.dp))
-        MoneyText(values.lastOrNull() ?: 0L, ArthaType.amountL, c.ink900)
+        MoneyText(values.lastOrNull() ?: 0L, ArthaType.amountL, c.ink900, countUp = true)
         val change = (values.lastOrNull() ?: 0L) - (values.firstOrNull() ?: 0L)
         Text(
             (if (change >= 0) "Up " else "Down ") + Money.fmt(kotlin.math.abs(change)) + " over this stretch",
@@ -391,7 +391,7 @@ fun RhythmCard(average: Long, noSpendDays: Int, days: Int, unit: String, modifie
         Row {
             Column(Modifier.weight(1f)) {
                 Text("Average a day", style = ArthaType.label, color = c.ink400)
-                MoneyText(average, ArthaType.amountM, c.ink900)
+                MoneyText(average, ArthaType.amountM, c.ink900, countUp = true)
             }
             Column(Modifier.weight(1f)) {
                 Text("Days without spending", style = ArthaType.label, color = c.ink400)

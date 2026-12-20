@@ -56,6 +56,22 @@ fun SettingsScreen(onClose: () -> Unit) {
     val bioAvailable = remember { AppLock.biometricAvailable(ctx) }
     var senders by remember { mutableStateOf(prefs.senders) }
     var remOn by remember { mutableStateOf(prefs.reminderOn) }
+    var showExport by remember { mutableStateOf(false) }
+    var bkTree by remember { mutableStateOf(prefs.backupTree) }
+    var bkFreq by remember { mutableIntStateOf(prefs.backupFreq) }
+    var bkLast by remember { mutableStateOf(prefs.backupLast) }
+    var monthSum by remember { mutableStateOf(prefs.monthlySummary) }
+    val folderLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
+        if (uri != null) {
+            runCatching { ctx.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
+            prefs.backupTree = uri.toString(); bkTree = uri.toString()
+            if (prefs.backupFreq == 0) { prefs.backupFreq = 1; bkFreq = 1 }
+            scope.launch(Dispatchers.IO) {
+                val m = AutoBackup.run(ctx)
+                withContext(Dispatchers.Main) { bkLast = prefs.backupLast; toast(ctx, m) }
+            }
+        }
+    }
 
     fun has(p: String) = ctx.checkSelfPermission(p) == PackageManager.PERMISSION_GRANTED
     val smsOk = has(Manifest.permission.READ_SMS) && has(Manifest.permission.RECEIVE_SMS)
@@ -249,9 +265,51 @@ fun SettingsScreen(onClose: () -> Unit) {
                     Divider()
                     InfoRow("Export backup", ".mbak", onClick = { exportLauncher.launch("Artha_Backup.mbak") }, trailing = Ic.Upload)
                     Divider()
+                    InfoRow("Export", "Spreadsheet or PDF report", onClick = { showExport = true }, trailing = Ic.Upload)
+                    Divider()
                     InfoRow("Relearn categories", "From history", onClick = {
                         val n = Store.db.relearnFromHistory(); toast(ctx, "Learned $n payees from your history"); Store.bump()
                     }, trailing = Ic.RotateCcw)
+                }
+            }
+            item {
+                GroupCard("Automatic backup") {
+                    InfoRow(
+                        "Folder", if (bkTree.isBlank()) "Choose a folder" else "Chosen",
+                        onClick = { folderLauncher.launch(null) }, trailing = Ic.Upload
+                    )
+                    Divider()
+                    PickerRow(
+                        "How often", when (bkFreq) { 1 -> "Every day"; 2 -> "Every week"; else -> "Off" },
+                        listOf(0L to "Off", 1L to "Every day", 2L to "Every week"), { bkFreq = it.toInt(); prefs.backupFreq = it.toInt() }
+                    )
+                    if (bkTree.isNotBlank()) {
+                        Divider()
+                        InfoRow(
+                            "Back up now", if (bkLast > 0) "Last: " + Dates.dayShort(bkLast) + ", " + Dates.time(bkLast) else "Not yet",
+                            onClick = {
+                                scope.launch(Dispatchers.IO) {
+                                    val m = AutoBackup.run(ctx)
+                                    withContext(Dispatchers.Main) { bkLast = prefs.backupLast; toast(ctx, m) }
+                                }
+                            }, trailing = Ic.RefreshCw
+                        )
+                    }
+                    Divider()
+                    Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("Monthly summary on the 1st", style = ArthaType.body, color = c.ink600, modifier = Modifier.weight(1f))
+                        Switch(
+                            checked = monthSum, onCheckedChange = { monthSum = it; prefs.monthlySummary = it },
+                            colors = SwitchDefaults.colors(
+                                checkedTrackColor = c.forest500, checkedThumbColor = androidx.compose.ui.graphics.Color.White,
+                                uncheckedTrackColor = c.line, uncheckedBorderColor = c.line, uncheckedThumbColor = c.ink400
+                            )
+                        )
+                    }
+                    Text(
+                        "Backups use the .mbak format so Import backup can read them. They keep the newest ${AutoBackup.KEEP}. Keep the folder somewhere private, because anyone holding a .mbak file can open it.",
+                        style = ArthaType.label, color = c.ink400
+                    )
                 }
             }
             item {
@@ -274,6 +332,7 @@ fun SettingsScreen(onClose: () -> Unit) {
             }
         }
     }
+    if (showExport) ExportDialog { showExport = false }
     pinFlow?.let { kind ->
         PinFlow(kind) { done ->
             pinFlow = null

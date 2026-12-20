@@ -69,6 +69,7 @@ class MainActivity : ComponentActivity() {
         AppLock.onColdStart(this)
         Reminder.schedule(this)
         runCatching { Recur.run(Store.db) }
+        Thread { runCatching { AutoBackup.runIfDue(applicationContext) }; runCatching { MonthlySummary.maybe(applicationContext) } }.start()
         if (intent?.getBooleanExtra("review", false) == true) Store.requestTab = 1
         setContent {
             val reduce = computeReduceMotion(this)

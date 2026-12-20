@@ -6,6 +6,16 @@ All notable changes to Artha are recorded here. The format follows
 
 To publish a new version: change the number in `VERSION`, add a section below with the same number, and push.
 
+## [0.19.0] - 2026-12-21
+
+### Added
+- Export (Settings, Your data): a spreadsheet (CSV) of this month, last month, the last three months, this year or everything, or a one-page PDF report for any of the last twelve months. You choose which app to send it to.
+- Automatic backup: pick a folder in Settings and Artha saves a .mbak backup there every day or every week, keeping the newest five. Choosing a folder also makes the first backup straight away, and "Back up now" does one on demand.
+- A monthly summary notification in the first days of each month, which you can turn off in Settings.
+
+### Notes
+- Backups use the .mbak format so Import backup can read them. That format has a fixed key, so keep the backup folder somewhere private.
+
 ## [0.18.0] - 2026-12-21
 
 ### Added

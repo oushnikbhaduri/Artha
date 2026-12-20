@@ -32,6 +32,20 @@ class Prefs(ctx: Context) {
     var minute: Int
         get() = sp.getInt("min", 30)
         set(v) = sp.edit().putInt("min", v).apply()
+    /** Folder (as a tree URI) for automatic backups; empty when none is chosen. */
+    var backupTree: String
+        get() = sp.getString("bkTree", "") ?: ""
+        set(v) = sp.edit().putString("bkTree", v).apply()
+    /** 0 off, 1 daily, 2 weekly. */
+    var backupFreq: Int
+        get() = sp.getInt("bkFreq", 0)
+        set(v) = sp.edit().putInt("bkFreq", v).apply()
+    var backupLast: Long
+        get() = sp.getLong("bkLast", 0L)
+        set(v) = sp.edit().putLong("bkLast", v).apply()
+    var monthlySummary: Boolean
+        get() = sp.getBoolean("monthSum", true)
+        set(v) = sp.edit().putBoolean("monthSum", v).apply()
     /** The column layout last used for an account's statements, as [StmtLayout.encode] text. */
     fun statementLayout(accountId: Long): String = sp.getString("stmt_$accountId", "") ?: ""
     fun setStatementLayout(accountId: Long, v: String) = sp.edit().putString("stmt_$accountId", v).apply()
@@ -189,6 +203,8 @@ class ReminderReceiver : BroadcastReceiver() {
         try {
             runCatching { Recur.run(Db.get(ctx)) }
             runCatching { Recur.notifyDueSoon(ctx) }
+            runCatching { AutoBackup.runIfDue(ctx) }
+            runCatching { MonthlySummary.maybe(ctx) }
             // Always remind at the chosen time; the wording changes when nothing is waiting.
             Reminder.post(ctx, Db.get(ctx).pendingCount())
         } finally {
